@@ -29,19 +29,20 @@ async function generateUniqueRefCode() {
   return code;
 }
 
+// Normalize mobile number to last 10 digits (strips spaces, +, dashes, country code)
+function normalizeMobile(m) {
+  const digits = String(m || '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
 // Simulated OTP storage
 const activeOtps = new Map();
 
 exports.sendOtp = async (req, res) => {
   let { mobile, isSignup } = req.body;
-  mobile = mobile ? String(mobile).trim() : '';
+  mobile = normalizeMobile(mobile);
   if (!mobile || mobile.length < 10) {
     return res.status(400).json({ error: 'Please enter a valid 10-digit number' });
-  }
-
-  // Normalize to 10 digits if country code is attached
-  if (mobile.length > 10) {
-    mobile = mobile.slice(-10);
   }
 
   // If request is for registration, check if mobile is already registered
@@ -112,8 +113,7 @@ exports.sendOtp = async (req, res) => {
 
 exports.signup = async (req, res) => {
   let { mobile, password, confirmPassword, invitationCode, otp } = req.body;
-  mobile = mobile ? String(mobile).trim() : '';
-  if (mobile.length > 10) mobile = mobile.slice(-10);
+  mobile = normalizeMobile(mobile);
 
   if (!mobile || !password || !confirmPassword || !otp) {
     return res.status(400).json({ error: 'Please fill all required fields' });
@@ -195,8 +195,7 @@ exports.signup = async (req, res) => {
 
 exports.login = async (req, res) => {
   let { mobile, password, otp } = req.body;
-  mobile = mobile ? String(mobile).trim() : '';
-  if (mobile.length > 10) mobile = mobile.slice(-10);
+  mobile = normalizeMobile(mobile);
 
   if (!mobile || !password || !otp) {
     return res.status(400).json({ error: 'Please enter mobile number, password and OTP' });
@@ -284,7 +283,8 @@ exports.changePassword = async (req, res) => {
 };
 
 exports.resetPassword = async (req, res) => {
-  const { mobile, password, confirmPassword, otp } = req.body;
+  let { mobile, password, confirmPassword, otp } = req.body;
+  mobile = normalizeMobile(mobile);
 
   if (!mobile || !password || !confirmPassword || !otp) {
     return res.status(400).json({ error: 'Please enter all fields' });

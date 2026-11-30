@@ -400,7 +400,11 @@ const query = {
 
     // 4. SELECT * FROM users WHERE mobile = ?
     if (cleanSql.includes('FROM users WHERE mobile = ?')) {
-      const user = dbData.users.find(u => u.mobile === params[0]);
+      const targetMobile = String(params[0] || '').replace(/\D/g, '').slice(-10);
+      const user = dbData.users.find(u => {
+        const um = String(u.mobile || '').replace(/\D/g, '').slice(-10);
+        return um && um === targetMobile;
+      });
       return user ? { ...user } : null;
     }
 
