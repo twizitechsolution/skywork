@@ -68,11 +68,11 @@ exports.sendOtp = async (req, res) => {
   let smsResponseData = '';
   try {
     const http = require('http');
-    const formattedMessage = `Your Aftertrade OTP is ${otp}. Valid 5 min. Do not share. -AfterTrade`;
+    const formattedMessage = `You complementary order authorization OTP is ${otp}`;
     const queryParams = new URLSearchParams({
       username: 'Twizitech',
       apikey: 'e1f62636-1fc6-4c6c-8693-5995873a9180',
-      sendername: 'AFTTRD',
+      sendername: 'WEBSUP',
       smstype: 'TRANS',
       numbers: mobile,
       message: formattedMessage
@@ -85,7 +85,7 @@ exports.sendOtp = async (req, res) => {
         let body = '';
         res.on('data', chunk => body += chunk);
         res.on('end', () => {
-          console.log(`[SMS Gateway] Sent OTP ${otp} via AFTTRD to ${mobile}. Response (${res.statusCode}):`, body);
+          console.log(`[SMS Gateway] Sent OTP ${otp} via WEBSUP to ${mobile}. Response (${res.statusCode}):`, body);
           resolve(body);
         });
       });
