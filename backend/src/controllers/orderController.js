@@ -785,20 +785,34 @@ exports.createWatchPayDeposit = async (req, res) => {
     });
 
     const platformOrderId = wpRes.order_id || '';
-    const payUrl = wpRes.pay_url || '';
-    console.log('[WatchPay CreateDeposit] Response keys:', Object.keys(wpRes || {}));
+    const details = await watchpayService.extractWatchPayPaymentDetails(wpRes);
+    const payUrl = details.payUrl || wpRes.pay_url || '';
+    const upiId = details.upiId || '';
+    const upiIntent = details.upiLink || '';
+    const remark = details.remark || details.orderNo || wpRes.gateway_order_no || merchantOrderId;
+    const orderTimerExpiry = details.expiresAtMs ? new Date(details.expiresAtMs).toISOString() : timerExpiry;
 
-    // Read UPI / QR / remark fields if WatchPay returns them directly in pay/create response
-    let upiId = wpRes.upi_id || wpRes.upi || wpRes.vpa || (wpRes.data && (wpRes.data.upi_id || wpRes.data.upi || wpRes.data.vpa)) || null;
-    let upiIntent = wpRes.upi_intent || wpRes.upi_url || wpRes.upi_link || wpRes.qr_string || (wpRes.data && (wpRes.data.upi_intent || wpRes.data.upi_url || wpRes.data.qr_string)) || null;
-    const remark = wpRes.remark || wpRes.note || wpRes.tn || wpRes.gateway_order_no || merchantOrderId;
-    if ((!upiId || !upiIntent) && payUrl) {
-      const extracted = await watchpayService.tryExtractUpiFromPayUrl(payUrl);
-      if (extracted) {
-        if (!upiIntent && extracted.upi_intent) upiIntent = extracted.upi_intent;
-        if (!upiId && extracted.upi_id) upiId = extracted.upi_id;
-      }
-    }
+    console.log('[WatchPay CreateDeposit] Extracted:', {
+      merchantOrderId,
+      platformOrderId,
+      orderNo: details.orderNo,
+      hasUpiId: Boolean(upiId),
+      hasUpiIntent: Boolean(upiIntent),
+      hasRemark: Boolean(remark),
+      upstreamOrigin: details.upstreamOrigin
+    });
+
+    const metaJson = JSON.stringify({
+      upstream_origin: details.upstreamOrigin || '',
+      order_no: details.orderNo || '',
+      upi_id: upiId,
+      upi_intent: upiIntent,
+      remark,
+      paytm_link: details.paytmLink || '',
+      phonepe_link: details.phonepeLink || '',
+      gpay_link: details.gpayLink || '',
+      embed_url: details.embedUrl || ''
+    });
 
     await query.run(`
       INSERT INTO orders (order_id, user_id, asset_type, amount, expected_income, quota, status, utr)
@@ -811,17 +825,23 @@ exports.createWatchPayDeposit = async (req, res) => {
       savedOrder.merchant_order_id = merchantOrderId;
       savedOrder.platform_order_id = platformOrderId;
       savedOrder.gateway = 'watchpay';
-      savedOrder.gateway_order_no = wpRes.gateway_order_no || '';
+      savedOrder.gateway_order_no = details.orderNo || wpRes.gateway_order_no || '';
       savedOrder.actual_amount = 0;
       savedOrder.currency = 'INR';
       savedOrder.pay_url = payUrl;
-      savedOrder.timer_expiry = timerExpiry;
+      savedOrder.raw_callback = metaJson;
+      savedOrder.timer_expiry = orderTimerExpiry;
       savedOrder.receiver_id = 1;
       savedOrder.receiver_details = {
-        upi_id: upiId || '',
-        upi_intent: upiIntent || '',
+        upi_id: upiId,
+        upi_intent: upiIntent,
+        paytm_link: details.paytmLink || '',
+        phonepe_link: details.phonepeLink || '',
+        gpay_link: details.gpayLink || '',
         pay_url: payUrl,
         remark,
+        order_no: details.orderNo || '',
+        upstream_origin: details.upstreamOrigin || '',
         receiver_name: 'WatchPay Merchant'
       };
       saveDb();
@@ -839,11 +859,15 @@ exports.createWatchPayDeposit = async (req, res) => {
         quota,
         status: 'PENDING',
         pay_url: payUrl,
-        upi_id: upiId || '',
-        upi_intent: upiIntent || '',
+        upi_id: upiId,
+        upi_intent: upiIntent,
+        paytm_link: details.paytmLink || '',
+        phonepe_link: details.phonepeLink || '',
+        gpay_link: details.gpayLink || '',
         remark,
-        qr_code: wpRes.qr_code || '',
-        timer_expiry: timerExpiry
+        order_no: details.orderNo || '',
+        qr_code: details.qrImage || wpRes.qr_code || '',
+        timer_expiry: orderTimerExpiry
       }
     });
   } catch (err) {
@@ -873,6 +897,22 @@ exports.bindWatchPayUtr = async (req, res) => {
     order.utr = cleanUtr;
     saveDb();
 
+    // Parse saved upstream cashier metadata (per order)
+    let savedMeta = {};
+    if (order.raw_callback) {
+      try { savedMeta = JSON.parse(order.raw_callback) || {}; } catch {}
+    }
+    const upstreamOrigin = savedMeta.upstream_origin || (order.receiver_details && order.receiver_details.upstream_origin) || '';
+    const upstreamOrderNo = savedMeta.order_no || (order.receiver_details && order.receiver_details.order_no) || order.gateway_order_no || '';
+
+    // 1. Submit directly to the order's upstream cashier API (e.g. fast.to-wallet.com/prod-api/api/wallet/submit)
+    let upstreamRes = null;
+    if (upstreamOrigin && upstreamOrderNo) {
+      upstreamRes = await watchpayService.submitToWalletUtr(upstreamOrigin, upstreamOrderNo, cleanUtr);
+      console.log('[WatchPay BindUTR] Upstream submit:', upstreamOrderNo, JSON.stringify(upstreamRes || {}));
+    }
+
+    // 2. Also notify WatchPay /api/v1/pay/bind-utr
     let bindRes = null;
     try {
       bindRes = await watchpayService.bindUtr(order.merchant_order_id || order.order_id, cleanUtr);
@@ -880,13 +920,13 @@ exports.bindWatchPayUtr = async (req, res) => {
       console.warn('[WatchPay BindUTR] Upstream bind warning:', bindErr.message);
     }
 
-    // Immediately query WatchPay status
+    // 3. Immediately query WatchPay status
     try {
       const qRes = await watchpayService.queryDeposit(order.merchant_order_id || order.order_id, 5000);
       const st = String(qRes.status || '').toUpperCase();
       if (st === 'SUCCESS' || st === 'PARTIAL') {
         await exports.completeWatchPayDeposit(order, { ...qRes, utr: qRes.utr || cleanUtr });
-        return res.json({ success: true, status: 'Completed', message: 'Payment verified and wallet credited!', bindRes });
+        return res.json({ success: true, status: 'Completed', message: 'Payment verified and wallet credited!', upstream: upstreamRes, bindRes });
       } else if (st === 'FAILED') {
         await exports.failWatchPayDeposit(order, qRes);
         return res.status(400).json({ success: false, status: 'FAILED', error: 'Payment was rejected/failed by gateway.' });
@@ -895,7 +935,7 @@ exports.bindWatchPayUtr = async (req, res) => {
       console.warn('[WatchPay BindUTR] Status query pending:', qErr.message);
     }
 
-    return res.json({ success: true, status: 'PENDING', message: 'UTR submitted! Verifying payment with gateway...', bindRes });
+    return res.json({ success: true, status: 'PENDING', message: 'UTR submitted! Verifying payment with gateway...', upstream: upstreamRes, bindRes });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to bind UTR' });
   }

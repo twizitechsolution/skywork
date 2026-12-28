@@ -131,37 +131,208 @@ function postJson(fullUrl, bodyObj, headers = {}, timeoutMs = 15000) {
   });
 }
 
-/**
- * Best-effort extraction of UPI ID / upi:// link from a WatchPay checkout page
- * so our custom in-app payment UI can render QR & Paytm/PhonePe deep links directly.
- */
-function tryExtractUpiFromPayUrl(payUrl, timeoutMs = 3500) {
-  return new Promise((resolve) => {
-    if (!payUrl) return resolve(null);
-    let parsedUrl;
-    try {
-      parsedUrl = new URL(payUrl);
-    } catch {
-      return resolve(null);
-    }
-    const lib = parsedUrl.protocol === 'http:' ? http : https;
-    const req = lib.get(payUrl, { timeout: timeoutMs }, (res) => {
-      let html = '';
-      res.on('data', (c) => {
-        if (html.length < 150000) html += c;
-      });
-      res.on('end', () => {
-        const upiLinkMatch = html.match(/upi:\/\/pay\?[^"'\\s<>]+/i);
-        const upiIdMatch = html.match(/[a-zA-Z0-9._-]{3,64}@(?:ybl|ibl|axl|oksbi|okaxis|okicici|okhdfcbank|paytm|ptyes|upi|apl|sbi|hdfcbank|icici|kotak|indus|federal|barodampay|fbl)/i);
-        resolve({
-          upi_intent: upiLinkMatch ? upiLinkMatch[0] : null,
-          upi_id: upiIdMatch ? upiIdMatch[0] : null
-        });
-      });
+async function fetchTextWithTimeout(url, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+      },
+      signal: controller.signal
     });
-    req.on('timeout', () => { req.destroy(); resolve(null); });
-    req.on('error', () => resolve(null));
-  });
+    return await resp.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function scanHtmlForPaymentDetails(html = '') {
+  const text = String(html || '');
+  const upiLinkMatch = text.match(/upi:\/\/pay\?[^"'\\s<>]+/i);
+  const upiIdMatch = text.match(/[a-zA-Z0-9._-]{3,64}@(?:ybl|ibl|axl|oksbi|okaxis|okicici|okhdfcbank|paytm|ptyes|ptaxis|pthdfc|ptsbi|upi|apl|sbi|hdfcbank|icici|kotak|indus|federal|barodampay|fbl|mbkns|jio|airtel)/i);
+  const qrMatch = text.match(/data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+/i);
+  const iframeMatch = text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+  return {
+    upiLink: upiLinkMatch ? upiLinkMatch[0] : '',
+    upiId: upiIdMatch ? upiIdMatch[0] : '',
+    qrImage: qrMatch ? qrMatch[0] : '',
+    embedUrl: iframeMatch ? iframeMatch[1].replace(/&amp;/g, '&') : ''
+  };
+}
+
+/**
+ * Live dynamic query of WatchPay's embedded cashier API (per orderNo).
+ * Every deposit order returns its own fresh UPI ID, amount, remark, links & countdown.
+ */
+async function fetchToWalletOrderDetails(embedUrl, timeoutMs = 6000) {
+  if (!embedUrl) return null;
+  let parsed;
+  try {
+    parsed = new URL(embedUrl);
+  } catch {
+    return null;
+  }
+  const orderNo = parsed.searchParams.get('orderNo') || parsed.searchParams.get('order_no') || '';
+  if (!orderNo) return null;
+  const origin = parsed.origin;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(`${origin}/prod-api/api/wallet/getOrder`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json;charset=UTF-8',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ orderNo }),
+      signal: controller.signal
+    });
+    const json = await resp.json().catch(() => null);
+    const d = (json && json.data) || json || null;
+    if (!d) return null;
+
+    const links = {};
+    if (Array.isArray(d.payUpiLinkList)) {
+      for (const item of d.payUpiLinkList) {
+        const name = String(item.appName || item.name || item.type || '').toLowerCase();
+        const url = item.payUrl || item.url || item.link || '';
+        if (!url) continue;
+        if (name.includes('paytm')) links.paytm = url;
+        else if (name.includes('phone')) links.phonepe = url;
+        else if (name.includes('gpay') || name.includes('google') || name.includes('tez')) links.gpay = url;
+        else if (!links.upi) links.upi = url;
+      }
+    }
+
+    const countDown = d.countDown !== undefined && d.countDown !== null ? Number(d.countDown) : NaN;
+    return {
+      orderNo: d.orderNo || orderNo,
+      upstreamOrigin: origin,
+      upiId: d.upi || '',
+      remark: d.remark || d.orderNo || orderNo,
+      payAmount: Number(d.payAmount || d.amount || 0),
+      upiLink: d.payUrl || links.upi || '',
+      paytmLink: links.paytm || '',
+      phonepeLink: links.phonepe || '',
+      gpayLink: links.gpay || '',
+      expiresAtMs: Number.isFinite(countDown) && countDown >= 0 ? Date.now() + countDown * 1000 : null,
+      upstreamStatus: Number(d.status || 1)
+    };
+  } catch (err) {
+    console.warn('[WatchPay] fetchToWalletOrderDetails error:', err.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Submit UTR directly to the order's live upstream cashier API.
+ */
+async function submitToWalletUtr(upstreamOrigin, orderNo, utr) {
+  if (!upstreamOrigin || !orderNo || !utr) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const resp = await fetch(`${upstreamOrigin}/prod-api/api/wallet/submit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json;charset=UTF-8',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ utr: String(utr).trim(), orderNo: String(orderNo).trim() }),
+      signal: controller.signal
+    });
+    return await resp.json();
+  } catch (err) {
+    console.warn('[WatchPay] submitToWalletUtr error:', err.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Extract fresh dynamic UPI / QR / Remark / deep-links from every WatchPay createDeposit response.
+ */
+async function extractWatchPayPaymentDetails(wpRes = {}) {
+  const src = wpRes.data || wpRes || {};
+  let upiLink = src.upi_link || src.upi_url || src.upi_intent || src.intent_url || src.deeplink || src.deep_link || '';
+  let upiId = src.upi_id || src.vpa || src.upi || src.payee_vpa || '';
+  let qrImage = src.qr_code || src.qr_url || src.qrcode || src.qr_image || '';
+  let embedUrl = src.embed_url || '';
+  let paytmLink = '';
+  let phonepeLink = '';
+  let gpayLink = '';
+  let remark = src.remark || src.note || src.tn || '';
+  let orderNo = '';
+  let upstreamOrigin = '';
+  let expiresAtMs = null;
+  const payUrl = src.pay_url || wpRes.pay_url || '';
+
+  if (upiLink && !upiId) {
+    const m = String(upiLink).match(/[?&]pa=([^&]+)/i);
+    if (m) upiId = decodeURIComponent(m[1]);
+  }
+
+  if (payUrl && (!upiLink || !upiId) && !embedUrl) {
+    try {
+      const html = await fetchTextWithTimeout(payUrl, 5000);
+      const found = scanHtmlForPaymentDetails(html);
+      if (found.upiLink && !upiLink) upiLink = found.upiLink;
+      if (found.upiId && !upiId) upiId = found.upiId;
+      if (found.qrImage && !qrImage) qrImage = found.qrImage;
+      if (found.embedUrl && !embedUrl) embedUrl = found.embedUrl;
+
+      if (embedUrl) {
+        const liveData = await fetchToWalletOrderDetails(embedUrl);
+        if (liveData) {
+          if (liveData.upiId) upiId = liveData.upiId;
+          if (liveData.upiLink) upiLink = liveData.upiLink;
+          if (liveData.paytmLink) paytmLink = liveData.paytmLink;
+          if (liveData.phonepeLink) phonepeLink = liveData.phonepeLink;
+          if (liveData.gpayLink) gpayLink = liveData.gpayLink;
+          if (liveData.remark) remark = liveData.remark;
+          if (liveData.orderNo) orderNo = liveData.orderNo;
+          if (liveData.upstreamOrigin) upstreamOrigin = liveData.upstreamOrigin;
+          if (liveData.expiresAtMs) expiresAtMs = liveData.expiresAtMs;
+        }
+      }
+    } catch (err) {
+      console.warn('[WatchPay Extract] Could not inspect pay_url:', err.message);
+    }
+  }
+
+  return {
+    payUrl,
+    embedUrl: embedUrl || '',
+    orderNo: orderNo || '',
+    upstreamOrigin: upstreamOrigin || '',
+    upiLink: upiLink || '',
+    upiId: upiId || '',
+    remark: remark || '',
+    paytmLink: paytmLink || '',
+    phonepeLink: phonepeLink || '',
+    gpayLink: gpayLink || '',
+    qrImage: qrImage || '',
+    expiresAtMs
+  };
+}
+
+/**
+ * Legacy helper alias retained for compatibility.
+ */
+async function tryExtractUpiFromPayUrl(payUrl) {
+  const details = await extractWatchPayPaymentDetails({ pay_url: payUrl });
+  return {
+    upi_intent: details.upiLink || null,
+    upi_id: details.upiId || null,
+    remark: details.remark || null
+  };
 }
 
 async function callWatchPay(endpoint, payload, timeoutMs = 15000) {
@@ -218,6 +389,11 @@ module.exports = {
   getWatchPayConfig,
   generateSignature,
   verifySignature,
+  fetchTextWithTimeout,
+  scanHtmlForPaymentDetails,
+  fetchToWalletOrderDetails,
+  submitToWalletUtr,
+  extractWatchPayPaymentDetails,
   tryExtractUpiFromPayUrl,
   createDeposit,
   queryDeposit,
