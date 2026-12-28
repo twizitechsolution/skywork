@@ -1,35 +1,74 @@
-/* SkyWork Web Shell & Landing Page Theme (1xpay.live-inspired deep navy) */
+/* SkyWork Web Shell & Landing Page — Square Full-Height Scrollable Unique Theme */
 html, body {
-  background: #051324 !important;
-  margin: 0;
-  padding: 0;
+  background: #040914 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
+/* Override native .phone-frame rounded corners & fixed height on web so landing/app is crisp & square */
+.phone-frame {
+  border-radius: 0 !important;
+  max-height: 100vh !important;
+  height: 100vh !important;
+  width: 100% !important;
+  max-width: 440px !important;
+  overflow: hidden !important;
+  border-left: 1px solid rgba(56, 189, 248, 0.14) !important;
+  border-right: 1px solid rgba(56, 189, 248, 0.14) !important;
+  border-top: none !important;
+  border-bottom: none !important;
+  box-shadow: 0 0 70px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* Scrollable Landing Page Container */
 .swl-outer {
-  min-height: 100vh;
+  position: fixed;
+  inset: 0;
   width: 100%;
+  height: 100vh;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   justify-content: center;
+  align-items: flex-start;
   background:
-    radial-gradient(circle at 20% 10%, rgba(40, 194, 255, 0.1) 0%, transparent 45%),
-    radial-gradient(circle at 80% 90%, rgba(26, 194, 118, 0.08) 0%, transparent 45%),
-    #051324;
+    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 82% 85%, rgba(14, 165, 233, 0.12) 0%, transparent 42%),
+    #040914;
+  z-index: 30;
+  scrollbar-width: thin;
+  scrollbar-color: #1e3a5f #040914;
+}
+
+.swl-outer::-webkit-scrollbar {
+  width: 6px;
+}
+.swl-outer::-webkit-scrollbar-track {
+  background: #040914;
+}
+.swl-outer::-webkit-scrollbar-thumb {
+  background: #1e3a5f;
+  border-radius: 999px;
 }
 
 .swl-shell {
   width: 100%;
   max-width: 440px;
   min-height: 100vh;
-  background: #081c33;
-  border-left: 1px solid rgba(40, 194, 255, 0.12);
-  border-right: 1px solid rgba(40, 194, 255, 0.12);
-  box-shadow: 0 0 60px rgba(0, 0, 0, 0.65);
+  background: #071329;
+  border-left: 1px solid rgba(56, 189, 248, 0.15);
+  border-right: 1px solid rgba(56, 189, 248, 0.15);
+  border-radius: 0 !important;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.68);
   color: #eef5fc;
   display: flex;
   flex-direction: column;
   position: relative;
-  padding-bottom: 84px;
+  padding-bottom: 88px;
   box-sizing: border-box;
 }
 
@@ -38,28 +77,30 @@ html, body {
   top: 0;
   z-index: 40;
   height: 58px;
-  padding: 0 14px;
-  background: rgba(6, 24, 44, 0.94);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(40, 194, 255, 0.15);
+  padding: 0 16px;
+  background: rgba(5, 16, 36, 0.94);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.16);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .swl-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   text-decoration: none;
   color: #fff;
 }
 .swl-brand img {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   object-fit: cover;
+  border: 1px solid rgba(56, 189, 248, 0.25);
 }
 .swl-brand-text {
   font-size: 18px;
@@ -68,7 +109,7 @@ html, body {
   color: #f8fafc;
 }
 .swl-brand-text span {
-  color: #28c2ff;
+  color: #38bdf8;
 }
 
 .swl-header-actions {
@@ -81,38 +122,39 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #0d2644;
-  border: 1px solid rgba(40, 194, 255, 0.22);
-  color: #d4e9fc;
+  background: #0c2142;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  color: #dbeafe;
   font-size: 12px;
   font-weight: 700;
   padding: 7px 12px;
-  border-radius: 9px;
+  border-radius: 8px;
   cursor: pointer;
   text-decoration: none;
   transition: background 0.15s ease;
 }
-.swl-btn-app:hover { background: #123359; }
-.swl-btn-app i { color: #28c2ff; }
+.swl-btn-app:hover { background: #13305e; }
+.swl-btn-app i { color: #38bdf8; }
 
+/* Unique SkyWork Electric Indigo → Sky Blue primary CTA */
 .swl-btn-green {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: linear-gradient(180deg, #1ac276 0%, #129e5e 100%);
+  background: linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%);
   border: none;
   color: #ffffff;
   font-size: 12.5px;
   font-weight: 800;
-  padding: 8px 15px;
-  border-radius: 9px;
+  padding: 8px 16px;
+  border-radius: 8px;
   cursor: pointer;
   text-decoration: none;
-  box-shadow: 0 4px 16px rgba(26, 194, 118, 0.3);
+  box-shadow: 0 5px 18px rgba(14, 165, 233, 0.34);
   transition: transform 0.12s ease, filter 0.15s ease;
 }
-.swl-btn-green:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.swl-btn-green:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
 .swl-content {
   padding: 14px;
@@ -123,29 +165,30 @@ html, body {
 
 .swl-hero {
   position: relative;
-  border-radius: 16px;
-  padding: 20px 18px;
+  border-radius: 14px;
+  padding: 22px 18px;
   background:
-    radial-gradient(circle at 85% 25%, rgba(40, 194, 255, 0.22) 0%, transparent 50%),
-    linear-gradient(135deg, #0b2442 0%, #061a31 100%);
-  border: 1px solid rgba(40, 194, 255, 0.22);
+    radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.28) 0%, transparent 48%),
+    radial-gradient(circle at 12% 90%, rgba(45, 212, 191, 0.14) 0%, transparent 45%),
+    linear-gradient(145deg, #0d264d 0%, #07152e 100%);
+  border: 1px solid rgba(56, 189, 248, 0.26);
   overflow: hidden;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
 }
 
 .swl-badge-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 13px;
 }
 .swl-verified {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(6, 26, 49, 0.85);
-  border: 1px solid rgba(40, 194, 255, 0.3);
-  color: #d6eeff;
+  background: rgba(5, 16, 36, 0.85);
+  border: 1px solid rgba(45, 212, 191, 0.34);
+  color: #ccfbf1;
   font-size: 11px;
   font-weight: 700;
   padding: 4px 10px;
@@ -155,23 +198,24 @@ html, body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #1db972;
+  background: #2dd4bf;
   display: inline-block;
-  box-shadow: 0 0 8px #1db972;
+  box-shadow: 0 0 8px #2dd4bf;
 }
 .swl-tag-brand {
-  color: #28c2ff;
+  color: #38bdf8;
   font-size: 12px;
   font-weight: 800;
+  letter-spacing: 0.02em;
 }
 
 .swl-hero-h1 {
   margin: 0;
-  font-size: 24px;
-  line-height: 1.22;
+  font-size: 25px;
+  line-height: 1.2;
   font-weight: 900;
   color: #ffffff;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 .swl-hero-p {
   margin: 10px 0 18px;
@@ -179,7 +223,7 @@ html, body {
   line-height: 1.55;
   color: #b7cadc;
 }
-.swl-hero-p strong { color: #ffffff; }
+.swl-hero-p strong { color: #2dd4bf; }
 
 .swl-hero-ctas {
   display: flex;
@@ -191,22 +235,22 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: rgba(8, 21, 36, 0.85);
+  background: rgba(5, 16, 36, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #eef5fc;
   font-size: 12.5px;
   font-weight: 700;
   padding: 9px 15px;
-  border-radius: 9px;
+  border-radius: 8px;
   cursor: pointer;
   text-decoration: none;
 }
-.swl-btn-dark i { color: #1db972; }
+.swl-btn-dark i { color: #2dd4bf; }
 
 .swl-surface {
-  background: #0d2644;
-  border: 1px solid rgba(40, 194, 255, 0.14);
-  border-radius: 14px;
+  background: #0a1b38;
+  border: 1px solid rgba(56, 189, 248, 0.14);
+  border-radius: 13px;
   padding: 16px;
 }
 
@@ -214,19 +258,19 @@ html, body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   text-align: center;
-  padding: 14px 10px;
+  padding: 15px 10px;
 }
 .swl-stat-val {
   font-size: 20px;
   font-weight: 900;
   letter-spacing: -0.02em;
 }
-.swl-stat-val.green { color: #1db972; }
+.swl-stat-val.green { color: #2dd4bf; }
 .swl-stat-val.white { color: #ffffff; }
-.swl-stat-val.blue { color: #38a6f7; }
+.swl-stat-val.blue { color: #38bdf8; }
 .swl-stat-lbl {
   font-size: 10.5px;
-  color: #829ab1;
+  color: #8aa3c0;
   font-weight: 600;
   margin-top: 3px;
 }
@@ -240,11 +284,11 @@ html, body {
 .swl-sec-title {
   font-size: 13.5px;
   font-weight: 800;
-  color: #eef5fc;
+  color: #f1f5f9;
 }
 .swl-sec-sub {
   font-size: 11px;
-  color: #829ab1;
+  color: #8aa3c0;
   font-weight: 600;
 }
 
@@ -254,9 +298,9 @@ html, body {
   gap: 8px;
 }
 .swl-pm-tile {
-  background: #091f38;
-  border: 1px solid rgba(40, 194, 255, 0.12);
-  border-radius: 11px;
+  background: #07142b;
+  border: 1px solid rgba(56, 189, 248, 0.12);
+  border-radius: 10px;
   padding: 10px 6px;
   display: flex;
   flex-direction: column;
@@ -288,7 +332,7 @@ html, body {
 .swl-pm-foot {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(40, 194, 255, 0.1);
+  border-top: 1px solid rgba(56, 189, 248, 0.1);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -301,7 +345,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #1db972;
+  color: #2dd4bf;
   font-size: 11px;
   font-weight: 800;
 }
@@ -312,9 +356,9 @@ html, body {
   gap: 8px;
 }
 .swl-feed-row {
-  background: #091f38;
-  border: 1px solid rgba(40, 194, 255, 0.1);
-  border-radius: 11px;
+  background: #07142b;
+  border: 1px solid rgba(56, 189, 248, 0.1);
+  border-radius: 10px;
   padding: 10px 12px;
   display: flex;
   align-items: center;
@@ -342,7 +386,7 @@ html, body {
 }
 .swl-feed-meta {
   font-size: 10.5px;
-  color: #829ab1;
+  color: #8aa3c0;
   margin-top: 1px;
 }
 .swl-feed-amt {
@@ -354,7 +398,7 @@ html, body {
 .swl-feed-bonus {
   font-size: 10.5px;
   font-weight: 700;
-  color: #1db972;
+  color: #2dd4bf;
   text-align: right;
 }
 
@@ -367,17 +411,17 @@ html, body {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #091f38;
-  border: 1px solid rgba(40, 194, 255, 0.1);
-  border-radius: 11px;
+  background: #07142b;
+  border: 1px solid rgba(56, 189, 248, 0.1);
+  border-radius: 10px;
   padding: 10px 12px;
 }
 .swl-step-num {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: rgba(40, 194, 255, 0.16);
-  color: #28c2ff;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
   font-size: 12px;
   font-weight: 900;
   display: flex;
@@ -394,7 +438,7 @@ html, body {
   font-size: 10.5px;
   color: #64748b;
   font-weight: 700;
-  padding: 6px 0 4px;
+  padding: 8px 0 6px;
 }
 
 .swl-sticky-bottom {
@@ -405,9 +449,11 @@ html, body {
   width: 100%;
   max-width: 440px;
   padding: 10px 14px;
-  background: rgba(6, 24, 44, 0.96);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(40, 194, 255, 0.16);
+  background: rgba(5, 16, 36, 0.96);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(56, 189, 248, 0.16);
+  border-left: 1px solid rgba(56, 189, 248, 0.15);
+  border-right: 1px solid rgba(56, 189, 248, 0.15);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -417,10 +463,10 @@ html, body {
 .swl-bottom-dl {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
-  background: #0d2644;
-  border: 1px solid rgba(40, 194, 255, 0.25);
-  color: #28c2ff;
+  border-radius: 8px;
+  background: #0c2142;
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  color: #38bdf8;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -432,5 +478,5 @@ html, body {
   flex: 1;
   height: 44px;
   font-size: 14px;
-  border-radius: 10px;
+  border-radius: 8px;
 }
