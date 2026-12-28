@@ -14167,14 +14167,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798487000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798488000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798487000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798488000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14554,7 +14554,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798487000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798488000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -15837,7 +15837,7 @@ var Lo = _o(`LocalNotifications`, {
           ]
         }),
         (0, G.jsxs)(`div`, {
-          style: { padding: `14px`, flex: 1, display: `flex`, flexDirection: `column`, gap: `14px` },
+          style: { padding: `14px`, flex: 1, display: `flex`, flexDirection: `column`, gap: `12px` },
           children: [
             (0, G.jsxs)(`div`, {
               style: { background: `linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)`, borderRadius: `16px`, padding: `16px 18px`, color: `#fff`, display: `flex`, justifyContent: `space-between`, alignItems: `center`, boxShadow: `0 8px 20px rgba(37,99,235,0.28)` },
@@ -15846,7 +15846,7 @@ var Lo = _o(`LocalNotifications`, {
                   children: [
                     (0, G.jsx)(`div`, { style: { fontSize: `12px`, opacity: 0.9, fontWeight: 500 }, children: `Deposit amount` }),
                     (0, G.jsxs)(`div`, {
-                      onClick: () => { navigator.clipboard?.writeText(String(P.amount)); r(`Amount copied!`); },
+                      onClick: () => copyText(String(Number(P.amount).toFixed(2)), `Amount copied!`),
                       style: { fontSize: `26px`, fontWeight: 800, marginTop: `2px`, display: `flex`, alignItems: `center`, gap: `8px`, cursor: `pointer` },
                       children: [`₹`, Number(P.amount).toFixed(2), (0, G.jsx)(`i`, { className: `far fa-copy`, style: { fontSize: `15px`, opacity: 0.85 } })]
                     })
@@ -15863,89 +15863,93 @@ var Lo = _o(`LocalNotifications`, {
             }),
             (0, G.jsxs)(`div`, {
               children: [
-                (0, G.jsxs)(`div`, { style: { fontSize: `14px`, fontWeight: 700, color: `#1e293b`, marginBottom: `10px`, display: `flex`, alignItems: `center`, gap: `8px` }, children: [(0, G.jsx)(`i`, { className: `fas fa-wallet`, style: { color: `#0ea5e9` } }), `Choose a payment method`] }),
+                (0, G.jsxs)(`div`, { style: { fontSize: `13px`, fontWeight: 700, color: `#1e293b`, marginBottom: `8px`, display: `flex`, alignItems: `center`, gap: `8px` }, children: [(0, G.jsx)(`i`, { className: `fas fa-wallet`, style: { color: `#2563eb` } }), `Choose a payment method`] }),
                 (0, G.jsxs)(`div`, {
-                  style: { display: `grid`, gridTemplateColumns: `1fr 1fr`, gap: `10px` },
+                  style: { display: `grid`, gridTemplateColumns: `1fr 1fr`, gap: `8px` },
                   children: [
-                    (0, G.jsxs)(`button`, {
+                    [
+                      { name: `Paytm`, icon: `/paytm_icon.png`, scheme: `paytmmp://`, bg: `#f8fafc`, color: `#0284c7` },
+                      { name: `PhonePe`, icon: `/phonepe_icon.png`, scheme: `phonepe://`, bg: `#faf5ff`, color: `#7e22ce` },
+                      { name: `GPay`, icon: `/gpay_icon.png`, scheme: `tez://`, bg: `#f0fdf4`, color: `#16a34a` },
+                      { name: `BHIM`, icon: `/bhim_icon.png`, scheme: `upi://`, bg: `#fff7ed`, color: `#ea580c` }
+                    ].map(app => (0, G.jsxs)(`button`, {
+                      key: app.name,
                       type: `button`,
                       onClick: () => {
-                        let u = P.upi_intent || (P.upi_id ? `upi://pay?pa=${encodeURIComponent(P.upi_id)}&pn=Merchant&am=${P.amount}&cu=INR` : null);
-                        if (u) { window.location.href = u.replace(`upi://`, `paytmmp://`); } else if (P.pay_url) { swpFrame(!0); }
+                        let u = P.upi_intent || (P.upi_id ? `upi://pay?pa=${encodeURIComponent(P.upi_id)}&pn=Merchant&am=${Number(P.amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent(P.remark || P.order_id)}` : null);
+                        if (u) {
+                          window.location.href = app.scheme === `upi://` ? u : u.replace(`upi://`, app.scheme);
+                        } else {
+                          r(`UPI details not returned by gateway yet. Please retry or check gateway config.`);
+                        }
                       },
-                      style: { background: `linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%)`, border: `1px solid #bae6fd`, borderRadius: `14px`, padding: `12px`, display: `flex`, alignItems: `center`, gap: `10px`, cursor: `pointer`, textAlign: `left` },
+                      style: { background: `#fff`, border: `1px solid #e2e8f0`, borderRadius: `12px`, padding: `10px 12px`, display: `flex`, alignItems: `center`, gap: `10px`, cursor: `pointer`, textAlign: `left` },
                       children: [
-                        (0, G.jsx)(`img`, { src: `/paytm_icon.png`, alt: `Paytm`, style: { width: `32px`, height: `32px`, borderRadius: `8px`, objectFit: `contain`, background: `#fff`, padding: `2px` } }),
-                        (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { style: { fontWeight: 700, fontSize: `13px`, color: `#0f172a` }, children: `Paytm` }), (0, G.jsx)(`div`, { style: { fontSize: `11px`, color: `#0284c7`, fontWeight: 600 }, children: `Open app ↗` })] })
+                        (0, G.jsx)(`img`, { src: app.icon, alt: app.name, onError: ev => { ev.target.style.display = `none`; }, style: { width: `28px`, height: `28px`, borderRadius: `7px`, objectFit: `contain`, background: app.bg, padding: `2px` } }),
+                        (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { style: { fontWeight: 700, fontSize: `13px`, color: `#0f172a` }, children: app.name }), (0, G.jsx)(`div`, { style: { fontSize: `10px`, color: app.color, fontWeight: 600 }, children: `Open app ↗` })] })
                       ]
-                    }),
-                    (0, G.jsxs)(`button`, {
-                      type: `button`,
-                      onClick: () => {
-                        let u = P.upi_intent || (P.upi_id ? `upi://pay?pa=${encodeURIComponent(P.upi_id)}&pn=Merchant&am=${P.amount}&cu=INR` : null);
-                        if (u) { window.location.href = u.replace(`upi://`, `phonepe://`); } else if (P.pay_url) { swpFrame(!0); }
-                      },
-                      style: { background: `linear-gradient(135deg, #f3e8ff 0%, #faf5ff 100%)`, border: `1px solid #e9d5ff`, borderRadius: `14px`, padding: `12px`, display: `flex`, alignItems: `center`, gap: `10px`, cursor: `pointer`, textAlign: `left` },
-                      children: [
-                        (0, G.jsx)(`img`, { src: `/phonepe_icon.png`, alt: `PhonePe`, style: { width: `32px`, height: `32px`, borderRadius: `8px`, objectFit: `contain`, background: `#fff`, padding: `2px` } }),
-                        (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { style: { fontWeight: 700, fontSize: `13px`, color: `#0f172a` }, children: `PhonePe` }), (0, G.jsx)(`div`, { style: { fontSize: `11px`, color: `#7e22ce`, fontWeight: 600 }, children: `Open app ↗` })] })
-                      ]
-                    })
+                    }))
                   ]
                 })
               ]
             }),
             (0, G.jsx)(`div`, { style: { textAlign: `center`, fontSize: `12px`, color: `#64748b`, fontWeight: 600 }, children: `Or scan to pay` }),
-            wpFrame && P.pay_url ? (0, G.jsxs)(`div`, {
-              style: { background: `#fff`, borderRadius: `16px`, overflow: `hidden`, border: `1px solid #e2e8f0`, height: `420px`, display: `flex`, flexDirection: `column` },
-              children: [
-                (0, G.jsxs)(`div`, { style: { padding: `8px 12px`, background: `#f1f5f9`, display: `flex`, justifyContent: `space-between`, alignItems: `center`, fontSize: `12px`, fontWeight: 600 }, children: [`In-App Gateway Checkout`, (0, G.jsx)(`button`, { type: `button`, onClick: () => swpFrame(!1), style: { color: `#0ea5e9`, fontWeight: 700 }, children: `Show QR` })] }),
-                (0, G.jsx)(`iframe`, { src: P.pay_url, title: `WatchPay Checkout`, style: { width: `100%`, flex: 1, border: `none` } })
-              ]
-            }) : (0, G.jsxs)(`div`, {
-              style: { background: `#fff`, borderRadius: `18px`, padding: `18px`, display: `flex`, flexDirection: `column`, alignItems: `center`, boxShadow: `0 2px 10px rgba(15,23,42,0.04)`, border: `1px solid #eef0f4` },
+            (0, G.jsxs)(`div`, {
+              style: { background: `#fff`, borderRadius: `16px`, padding: `16px 14px`, border: `1px solid #e2e8f0`, display: `flex`, flexDirection: `column`, alignItems: `center`, gap: `10px` },
               children: [
                 (P.qr_code || P.upi_intent || P.upi_id) ? (0, G.jsxs)(`div`, {
-                  style: { position: `relative`, padding: `10px` },
+                  style: { position: `relative`, padding: `10px`, display: `flex`, alignItems: `center`, justifyContent: `center` },
                   children: [
-                    (0, G.jsx)(`div`, { style: { position: `absolute`, top: 0, left: 0, width: `22px`, height: `22px`, borderTop: `3px solid #0ea5e9`, borderLeft: `3px solid #0ea5e9`, borderTopLeftRadius: `8px` } }),
-                    (0, G.jsx)(`div`, { style: { position: `absolute`, top: 0, right: 0, width: `22px`, height: `22px`, borderTop: `3px solid #0ea5e9`, borderRight: `3px solid #0ea5e9`, borderTopRightRadius: `8px` } }),
-                    (0, G.jsx)(`div`, { style: { position: `absolute`, bottom: 0, left: 0, width: `22px`, height: `22px`, borderBottom: `3px solid #0ea5e9`, borderLeft: `3px solid #0ea5e9`, borderBottomLeftRadius: `8px` } }),
-                    (0, G.jsx)(`div`, { style: { position: `absolute`, bottom: 0, right: 0, width: `22px`, height: `22px`, borderBottom: `3px solid #0ea5e9`, borderRight: `3px solid #0ea5e9`, borderBottomRightRadius: `8px` } }),
+                    (0, G.jsx)(`div`, { style: { position: `absolute`, top: 0, left: 0, width: `20px`, height: `20px`, borderTop: `3px solid #2563eb`, borderLeft: `3px solid #2563eb`, borderTopLeftRadius: `6px` } }),
+                    (0, G.jsx)(`div`, { style: { position: `absolute`, top: 0, right: 0, width: `20px`, height: `20px`, borderTop: `3px solid #2563eb`, borderRight: `3px solid #2563eb`, borderTopRightRadius: `6px` } }),
+                    (0, G.jsx)(`div`, { style: { position: `absolute`, bottom: 0, left: 0, width: `20px`, height: `20px`, borderBottom: `3px solid #2563eb`, borderLeft: `3px solid #2563eb`, borderBottomLeftRadius: `6px` } }),
+                    (0, G.jsx)(`div`, { style: { position: `absolute`, bottom: 0, right: 0, width: `20px`, height: `20px`, borderBottom: `3px solid #2563eb`, borderRight: `3px solid #2563eb`, borderBottomRightRadius: `6px` } }),
                     (0, G.jsx)(`img`, {
-                      src: P.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=190x190&data=${encodeURIComponent(P.upi_intent || `upi://pay?pa=${P.upi_id}&pn=Merchant&am=${P.amount}&cu=INR&tn=${encodeURIComponent(P.remark || P.order_id)}`)}`,
+                      src: P.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(P.upi_intent || `upi://pay?pa=${P.upi_id}&pn=Merchant&am=${Number(P.amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent(P.remark || P.order_id)}`)}`,
                       alt: `UPI QR Code`,
-                      style: { width: `180px`, height: `180px`, objectFit: `contain` }
+                      style: { width: `176px`, height: `176px`, objectFit: `contain` }
                     })
                   ]
                 }) : (0, G.jsxs)(`div`, {
-                  style: { padding: `20px 16px`, borderRadius: `14px`, background: `linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%)`, border: `1px solid #bfdbfe`, textAlign: `center`, width: `100%`, boxSizing: `border-box` },
+                  style: { padding: `18px 14px`, borderRadius: `12px`, background: `#eff6ff`, border: `1px solid #bfdbfe`, textAlign: `center`, width: `100%`, boxSizing: `border-box` },
                   children: [
-                    (0, G.jsx)(`div`, { style: { width: `48px`, height: `48px`, borderRadius: `14px`, background: `linear-gradient(135deg, #2563eb, #0ea5e9)`, color: `#fff`, display: `flex`, alignItems: `center`, justifyContent: `center`, margin: `0 auto 10px`, fontSize: `20px` }, children: (0, G.jsx)(`i`, { className: `fas fa-shield-alt` }) }),
-                    (0, G.jsx)(`div`, { style: { fontSize: `14px`, fontWeight: 700, color: `#0f172a` }, children: `Secure UPI Checkout Ready` }),
-                    (0, G.jsx)(`div`, { style: { fontSize: `11px`, color: `#475569`, marginTop: `4px`, lineHeight: 1.5 }, children: `Tap below to view the gateway UPI QR & ID inside SkyWork, then submit your 12-digit UTR below.` }),
-                    P.pay_url && (0, G.jsx)(`button`, {
-                      type: `button`,
-                      onClick: () => swpFrame(!0),
-                      style: { marginTop: `12px`, padding: `10px 18px`, borderRadius: `10px`, border: `none`, background: `linear-gradient(135deg, #2563eb, #0ea5e9)`, color: `#fff`, fontWeight: 700, fontSize: `13px`, cursor: `pointer`, boxShadow: `0 4px 12px rgba(37,99,235,0.25)` },
-                      children: `Open In-App Payment QR`
-                    })
+                    (0, G.jsx)(`i`, { className: `fas fa-clock`, style: { fontSize: `22px`, color: `#2563eb`, marginBottom: `6px` } }),
+                    (0, G.jsx)(`div`, { style: { fontSize: `13px`, fontWeight: 700, color: `#0f172a` }, children: `Awaiting Raw UPI Details from Gateway` }),
+                    (0, G.jsx)(`div`, { style: { fontSize: `11px`, color: `#475569`, marginTop: `4px`, lineHeight: 1.5 }, children: `WatchPay returned only a hosted checkout URL (no raw UPI ID / upi:// link). Enable direct UPI response on WatchPay API to display the live QR here.` })
                   ]
                 }),
                 P.upi_id && (0, G.jsxs)(`div`, {
-                  onClick: () => { navigator.clipboard?.writeText(P.upi_id); r(`UPI ID copied!`); },
-                  style: { marginTop: `8px`, background: `#eff6ff`, border: `1px solid #bfdbfe`, borderRadius: `8px`, padding: `6px 12px`, fontSize: `12px`, fontWeight: 700, color: `#1d4ed8`, cursor: `pointer`, display: `flex`, alignItems: `center`, gap: `6px` },
-                  children: [P.upi_id, (0, G.jsx)(`i`, { className: `far fa-copy` })]
+                  style: { width: `100%`, display: `flex`, alignItems: `center`, justifyContent: `space-between`, background: `#f8fafc`, border: `1px solid #e2e8f0`, borderRadius: `10px`, padding: `8px 10px`, boxSizing: `border-box` },
+                  children: [
+                    (0, G.jsxs)(`span`, { style: { fontSize: `12px`, color: `#334155`, fontWeight: 600, overflow: `hidden`, textOverflow: `ellipsis` }, children: [`UPI: `, P.upi_id] }),
+                    (0, G.jsx)(`button`, { type: `button`, onClick: () => copyText(P.upi_id, `UPI ID copied!`), style: { background: `#2563eb`, color: `#fff`, border: `none`, borderRadius: `6px`, padding: `4px 10px`, fontSize: `11px`, fontWeight: 700, cursor: `pointer` }, children: `Copy` })
+                  ]
                 }),
-                (0, G.jsxs)(`div`, { style: { marginTop: `10px`, fontSize: `12px`, color: `#475569`, textAlign: `center`, lineHeight: 1.6 }, children: [
-                  (0, G.jsx)(`div`, { children: `Scan with a UPI app on another device.` }),
-                  (0, G.jsx)(`div`, { children: `Gallery scans may be limited to ₹2,000.` })
-                ] }),
-                P.pay_url && (0, G.jsx)(`button`, {
+                (0, G.jsxs)(`div`, {
+                  style: { width: `100%`, display: `flex`, alignItems: `center`, justifyContent: `space-between`, background: `#f8fafc`, border: `1px solid #e2e8f0`, borderRadius: `10px`, padding: `8px 10px`, boxSizing: `border-box` },
+                  children: [
+                    (0, G.jsxs)(`span`, { style: { fontSize: `12px`, color: `#334155`, fontWeight: 600 }, children: [`Amount: ₹`, Number(P.amount).toFixed(2)] }),
+                    (0, G.jsx)(`button`, { type: `button`, onClick: () => copyText(String(Number(P.amount).toFixed(2)), `Amount copied!`), style: { background: `#2563eb`, color: `#fff`, border: `none`, borderRadius: `6px`, padding: `4px 10px`, fontSize: `11px`, fontWeight: 700, cursor: `pointer` }, children: `Copy` })
+                  ]
+                }),
+                (0, G.jsxs)(`div`, {
+                  style: { width: `100%`, display: `flex`, alignItems: `center`, justifyContent: `space-between`, background: `#f8fafc`, border: `1px solid #e2e8f0`, borderRadius: `10px`, padding: `8px 10px`, boxSizing: `border-box` },
+                  children: [
+                    (0, G.jsxs)(`span`, { style: { fontSize: `12px`, color: `#334155`, fontWeight: 600, overflow: `hidden`, textOverflow: `ellipsis` }, children: [`Remark: `, P.remark || P.platform_order_id || P.order_id] }),
+                    (0, G.jsx)(`button`, { type: `button`, onClick: () => copyText(String(P.remark || P.platform_order_id || P.order_id), `Remark copied!`), style: { background: `#2563eb`, color: `#fff`, border: `none`, borderRadius: `6px`, padding: `4px 10px`, fontSize: `11px`, fontWeight: 700, cursor: `pointer` }, children: `Copy` })
+                  ]
+                }),
+                (0, G.jsx)(`div`, { style: { width: `100%`, fontSize: `11px`, color: `#dc2626`, fontWeight: 600, textAlign: `left` }, children: `Adding the remark ensures your payment is credited in time.` }),
+                (P.qr_code || P.upi_intent || P.upi_id) && (0, G.jsxs)(`button`, {
                   type: `button`,
-                  onClick: () => swpFrame(!0),
-                  style: { marginTop: `8px`, fontSize: `11px`, color: `#0ea5e9`, fontWeight: 700, textDecoration: `underline`, background: `none`, border: `none`, cursor: `pointer` },
-                  children: `Open In-App Gateway View`
+                  onClick: () => {
+                    let qrUrl = P.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(P.upi_intent || `upi://pay?pa=${P.upi_id}&pn=Merchant&am=${Number(P.amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent(P.remark || P.order_id)}`)}`;
+                    let a = document.createElement(`a`);
+                    a.href = qrUrl; a.download = `skywork_qr_${P.order_id}.png`; a.target = `_blank`;
+                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                  },
+                  style: { width: `100%`, padding: `9px`, borderRadius: `10px`, border: `1px solid #bfdbfe`, background: `#eff6ff`, color: `#1d4ed8`, fontWeight: 700, fontSize: `12px`, cursor: `pointer`, display: `flex`, alignItems: `center`, justifyContent: `center`, gap: `6px` },
+                  children: [(0, G.jsx)(`i`, { className: `fas fa-download` }), `Save QR Code`]
                 })
               ]
             }),
@@ -15977,15 +15981,22 @@ var Lo = _o(`LocalNotifications`, {
               disabled: wpBusy || (wpUtr || ``).length < 8,
               onClick: async () => {
                 swpBusy(!0);
+                let oid = P.merchant_order_id || P.order_id;
                 try {
-                  let res = await W.post(`${n}/orders/watchpay-bind-utr`, { merchant_order_id: P.merchant_order_id || P.order_id, utr: wpUtr });
+                  let res = await W.post(`${n}/orders/watchpay-bind-utr`, { merchant_order_id: oid, utr: wpUtr });
+                  re(!1);
                   if (res.data.status === `Completed`) {
-                    re(!1); r(`Payment verified! Wallet credited.`); e(`/history`);
+                    r(`Payment verified! Wallet credited.`);
                   } else {
-                    r(res.data.message || `UTR submitted! Auto-verifying...`);
+                    r(res.data.message || `UTR submitted! Verifying payment...`);
                   }
+                  e(`/deposit/return?order=${encodeURIComponent(oid)}`);
                 } catch (err) {
                   r(err.response?.data?.error || `Verification failed`);
+                  if (err.response?.data?.status === `FAILED`) {
+                    re(!1);
+                    e(`/deposit/return?order=${encodeURIComponent(oid)}`);
+                  }
                 } finally {
                   swpBusy(!1);
                 }

@@ -791,7 +791,7 @@ exports.createWatchPayDeposit = async (req, res) => {
     // Read UPI / QR / remark fields if WatchPay returns them directly in pay/create response
     let upiId = wpRes.upi_id || wpRes.upi || wpRes.vpa || (wpRes.data && (wpRes.data.upi_id || wpRes.data.upi || wpRes.data.vpa)) || null;
     let upiIntent = wpRes.upi_intent || wpRes.upi_url || wpRes.upi_link || wpRes.qr_string || (wpRes.data && (wpRes.data.upi_intent || wpRes.data.upi_url || wpRes.data.qr_string)) || null;
-    const remark = wpRes.remark || wpRes.note || wpRes.tn || merchantOrderId;
+    const remark = wpRes.remark || wpRes.note || wpRes.tn || wpRes.gateway_order_no || merchantOrderId;
     if ((!upiId || !upiIntent) && payUrl) {
       const extracted = await watchpayService.tryExtractUpiFromPayUrl(payUrl);
       if (extracted) {
@@ -931,6 +931,21 @@ exports.getWatchPayStatus = async (req, res) => {
         merchant_order_id: order.merchant_order_id || order.order_id,
         amount: order.amount,
         utr: order.utr || ''
+      });
+    }
+
+    // Auto-fail WatchPay orders that stay PENDING for more than 1 hour
+    const createdMs = order.created_at ? new Date(order.created_at).getTime() : 0;
+    if (createdMs && (Date.now() - createdMs) > 60 * 60 * 1000) {
+      await exports.failWatchPayDeposit(order, { fail_reason: 'Expired after 1 hour' });
+      return res.json({
+        success: true,
+        status: 'FAILED',
+        order_id: order.order_id,
+        merchant_order_id: order.merchant_order_id || order.order_id,
+        amount: order.amount,
+        utr: order.utr || '',
+        message: 'Order expired after 1 hour.'
       });
     }
 
