@@ -50,7 +50,7 @@ html, body {
   width: 100%;
   max-width: 440px;
   min-height: 100vh;
-  background: #f4f7fb;
+  background: #e9eff7;
   color: #0f172a;
   display: flex;
   flex-direction: column;
@@ -165,18 +165,19 @@ html, body {
   gap: 13px;
 }
 
-/* Premium Vibrant Royal Blue → Cyan Hero Card */
+/* Deep SkyWork Navy → Royal Blue Hero Card (matches app promo card richness) */
 .swl-hero {
   position: relative;
   border-radius: 22px;
   padding: 22px 18px 20px;
   background:
-    radial-gradient(circle at 95% 5%, rgba(125, 211, 252, 0.45) 0%, transparent 48%),
-    radial-gradient(circle at 0% 100%, rgba(16, 185, 129, 0.22) 0%, transparent 48%),
-    linear-gradient(135deg, #1d4ed8 0%, #2563eb 48%, #0284c7 100%);
+    radial-gradient(circle at 92% 8%, rgba(56, 189, 248, 0.36) 0%, transparent 48%),
+    radial-gradient(circle at 6% 96%, rgba(245, 158, 11, 0.22) 0%, transparent 46%),
+    linear-gradient(140deg, #0b1d3d 0%, #1e3a8a 56%, #2563eb 100%);
   color: #ffffff;
   overflow: hidden;
-  box-shadow: 0 14px 32px rgba(37, 99, 235, 0.28);
+  box-shadow: 0 14px 32px rgba(11, 29, 61, 0.34);
+  border: 1px solid rgba(56, 189, 248, 0.24);
 }
 .swl-hero::after {
   content: '';
@@ -285,13 +286,13 @@ html, body {
 /* White Card Surface */
 .swl-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #d6e0ec;
   border-radius: 18px;
   padding: 15px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
 }
 
-/* 3-Column Metrics Strip with Crisp Icon Badges */
+/* 3-Column Metrics Strip with Custom 3D Icons */
 .swl-stats-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -303,24 +304,20 @@ html, body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 8px 4px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5fb 100%);
+  border: 1px solid #dbe4f0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.swl-stat-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
   border-radius: 12px;
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
-}
-.swl-stat-ico {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
   margin-bottom: 6px;
+  mix-blend-mode: multiply;
 }
-.swl-stat-ico.blue { background: #dbeafe; color: #1d4ed8; }
-.swl-stat-ico.green { background: #d1fae5; color: #059669; }
-.swl-stat-ico.indigo { background: #e0e7ff; color: #4338ca; }
 .swl-stat-val {
   font-size: 16px;
   font-weight: 900;

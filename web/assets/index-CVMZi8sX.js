@@ -14167,14 +14167,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798490000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798491000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798490000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798491000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14554,7 +14554,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798490000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798491000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -20591,7 +20591,7 @@ const SkyWorkLanding = () => {
                 (0, G.jsxs)(`div`, {
                   children: [
                     (0, G.jsxs)(`div`, { className: `swl-brand-text`, children: [`Sky`, (0, G.jsx)(`span`, { children: `Work` })] }),
-                    (0, G.jsx)(`div`, { className: `swl-brand-sub`, children: `Payments & Rewards` })
+                    (0, G.jsx)(`div`, { className: `swl-brand-sub`, children: `Payment & Commission` })
                   ]
                 })
               ]
@@ -20625,7 +20625,7 @@ const SkyWorkLanding = () => {
                 }),
                 (0, G.jsxs)(`h1`, {
                   className: `swl-hero-h1`,
-                  children: [`Instant Payments. `, (0, G.jsx)(`span`, { children: `Daily Rewards.` })]
+                  children: [`Instant Payments. `, (0, G.jsx)(`span`, { children: `Daily Commission.` })]
                 }),
                 (0, G.jsxs)(`p`, {
                   className: `swl-hero-p`,
@@ -20651,7 +20651,7 @@ const SkyWorkLanding = () => {
                 (0, G.jsxs)(`div`, {
                   className: `swl-stat-item`,
                   children: [
-                    (0, G.jsx)(`div`, { className: `swl-stat-ico blue`, children: (0, G.jsx)(`i`, { className: `fas fa-percent` }) }),
+                    (0, G.jsx)(`img`, { src: `/icon_bonus.png`, alt: `Bonus Rate`, className: `swl-stat-img` }),
                     (0, G.jsx)(`div`, { className: `swl-stat-val`, children: `10%+8` }),
                     (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Bonus Rate` })
                   ]
@@ -20659,7 +20659,7 @@ const SkyWorkLanding = () => {
                 (0, G.jsxs)(`div`, {
                   className: `swl-stat-item`,
                   children: [
-                    (0, G.jsx)(`div`, { className: `swl-stat-ico green`, children: (0, G.jsx)(`i`, { className: `fas fa-bolt` }) }),
+                    (0, G.jsx)(`img`, { src: `/icon_settlement.png`, alt: `Settlement`, className: `swl-stat-img` }),
                     (0, G.jsx)(`div`, { className: `swl-stat-val`, children: `<60s` }),
                     (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Settlement` })
                   ]
@@ -20667,7 +20667,7 @@ const SkyWorkLanding = () => {
                 (0, G.jsxs)(`div`, {
                   className: `swl-stat-item`,
                   children: [
-                    (0, G.jsx)(`div`, { className: `swl-stat-ico indigo`, children: (0, G.jsx)(`i`, { className: `fas fa-chart-line` }) }),
+                    (0, G.jsx)(`img`, { src: `/icon_live_orders.png`, alt: `Live Orders`, className: `swl-stat-img` }),
                     (0, G.jsx)(`div`, { className: `swl-stat-val`, children: `24/7` }),
                     (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Live Orders` })
                   ]
