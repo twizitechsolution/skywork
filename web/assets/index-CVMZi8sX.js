@@ -14167,14 +14167,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798489000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798490000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798489000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798490000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14554,7 +14554,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798489000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798490000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -20539,18 +20539,22 @@ const SkyWorkLanding = () => {
   const sp = new URLSearchParams(loc.search);
   const vcode = sp.get(`vcode`) || sp.get(`ref`) || ``;
   const signupUrl = vcode ? `/signup?vcode=${encodeURIComponent(vcode)}` : `/signup`;
-  const apkUrl = `/SkyWork.apk?v=1798489000`;
+  const apkUrl = `/SkyWork.apk?v=1798490000`;
 
   const [activeTab, setActiveTab] = (0, v.useState)(`deposits`);
   const [deposits, setDeposits] = (0, v.useState)([
     { id: `SWP-91960`, icon: `/phonepe_icon.png`, ch: `Instant UPI`, age: `Just now`, amt: 7500, bonus: 758 },
-    { id: `SWP-91787`, icon: `/gpay_icon.png`, ch: `UPI Deposit`, age: `19s ago`, amt: 20000, bonus: 2008 },
-    { id: `SWP-91806`, icon: `/paytm_icon.png`, ch: `IMPS Order`, age: `34s ago`, amt: 5000, bonus: 508 }
+    { id: `SWP-91787`, icon: `/gpay_icon.png`, ch: `UPI Deposit`, age: `12s ago`, amt: 20000, bonus: 2008 },
+    { id: `SWP-91806`, icon: `/paytm_icon.png`, ch: `IMPS Order`, age: `28s ago`, amt: 5000, bonus: 508 },
+    { id: `SWP-91642`, icon: `/bhim_icon.png`, ch: `Instant UPI`, age: `44s ago`, amt: 12000, bonus: 1208 },
+    { id: `SWP-91589`, icon: `/phonepe_icon.png`, ch: `UPI Deposit`, age: `1m ago`, amt: 3500, bonus: 358 }
   ]);
   const [withdrawals] = (0, v.useState)([
-    { id: `WD-48210`, icon: `/phonepe_icon.png`, ch: `Bank Transfer`, age: `12s ago`, amt: 14500, tag: `Paid` },
-    { id: `WD-48195`, icon: `/bhim_icon.png`, ch: `UPI Payout`, age: `41s ago`, amt: 8200, tag: `Paid` },
-    { id: `WD-48172`, icon: `/gpay_icon.png`, ch: `IMPS Instant`, age: `1m ago`, amt: 25000, tag: `Paid` }
+    { id: `WD-48210`, icon: `/phonepe_icon.png`, ch: `Bank Transfer`, age: `10s ago`, amt: 14500, tag: `Paid` },
+    { id: `WD-48195`, icon: `/bhim_icon.png`, ch: `UPI Payout`, age: `26s ago`, amt: 8200, tag: `Paid` },
+    { id: `WD-48172`, icon: `/gpay_icon.png`, ch: `IMPS Instant`, age: `48s ago`, amt: 25000, tag: `Paid` },
+    { id: `WD-48141`, icon: `/paytm_icon.png`, ch: `Bank Transfer`, age: `1m ago`, amt: 6800, tag: `Paid` },
+    { id: `WD-48108`, icon: `/phonepe_icon.png`, ch: `UPI Payout`, age: `2m ago`, amt: 19200, tag: `Paid` }
   ]);
 
   (0, v.useEffect)(() => {
@@ -20564,7 +20568,7 @@ const SkyWorkLanding = () => {
       const a = amts[Math.floor(Math.random() * amts.length)];
       const id = `SWP-${91000 + Math.floor(Math.random() * 999)}`;
       const row = { id, icon: icons[Math.floor(Math.random() * icons.length)], ch: `Instant UPI`, age: `Just now`, amt: a, bonus: Math.round(a * 0.1 + 8) };
-      setDeposits(prev => [row, ...prev.slice(0, 2)]);
+      setDeposits(prev => [row, ...prev.slice(0, 4)]);
     }, 5500);
     return () => clearInterval(iv);
   }, []);
@@ -20583,7 +20587,7 @@ const SkyWorkLanding = () => {
               href: `/`,
               className: `swl-brand`,
               children: [
-                (0, G.jsx)(`img`, { src: `/skywork_logo.png`, alt: `SkyWork`, onError: ev => { ev.target.style.display = `none`; } }),
+                (0, G.jsx)(`img`, { src: `/SkyWork_icon.png`, alt: `SkyWork` }),
                 (0, G.jsxs)(`div`, {
                   children: [
                     (0, G.jsxs)(`div`, { className: `swl-brand-text`, children: [`Sky`, (0, G.jsx)(`span`, { children: `Work` })] }),
@@ -20595,7 +20599,11 @@ const SkyWorkLanding = () => {
             (0, G.jsxs)(`div`, {
               className: `swl-header-actions`,
               children: [
-                (0, G.jsxs)(`a`, { href: apkUrl, className: `swl-btn-app`, children: [(0, G.jsx)(`i`, { className: `fas fa-download` }), `App`] }),
+                (0, G.jsxs)(`a`, {
+                  href: apkUrl,
+                  className: `swl-btn-app`,
+                  children: [(0, G.jsx)(`img`, { src: `/playstore_icon.png`, alt: `Play Store`, className: `swl-ps-icon` }), `App`]
+                }),
                 (0, G.jsx)(`button`, { type: `button`, onClick: () => nav(`/login`), className: `swl-btn-primary`, children: `Login` })
               ]
             })
@@ -20617,63 +20625,20 @@ const SkyWorkLanding = () => {
                 }),
                 (0, G.jsxs)(`h1`, {
                   className: `swl-hero-h1`,
-                  children: [`Buy Rupee & USDT. `, (0, G.jsx)(`span`, { children: `Earn Daily Rewards.` })]
+                  children: [`Instant Payments. `, (0, G.jsx)(`span`, { children: `Daily Rewards.` })]
                 }),
                 (0, G.jsxs)(`p`, {
                   className: `swl-hero-p`,
-                  children: [`Process instant UPI, IMPS & USDT orders directly inside your browser or Android app with `, (0, G.jsx)(`strong`, { children: `10%+8 bonus rate` }), ` and 3-level team commissions.`]
+                  children: [`Fast, secure UPI, IMPS & USDT order settlement with a flat `, (0, G.jsx)(`strong`, { children: `10%+8 bonus rate` }), ` right inside your browser or Android app.`]
                 }),
                 (0, G.jsxs)(`div`, {
                   className: `swl-hero-ctas`,
                   children: [
-                    (0, G.jsxs)(`button`, { type: `button`, onClick: () => nav(signupUrl), className: `swl-btn-primary`, children: [`Get Started Free`, (0, G.jsx)(`i`, { className: `fas fa-arrow-right` })] }),
-                    (0, G.jsxs)(`a`, { href: apkUrl, className: `swl-btn-glass`, children: [(0, G.jsx)(`i`, { className: `fab fa-android` }), `Download APK`] })
-                  ]
-                })
-              ]
-            }),
-
-            (0, G.jsxs)(`section`, {
-              className: `swl-card swl-stats`,
-              children: [
-                (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-stat-val blue`, children: `10%+8` }), (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Bonus Rate` })] }),
-                (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-stat-val green`, children: `<60s` }), (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Settlement` })] }),
-                (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-stat-val`, children: `24/7` }), (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Live Orders` })] }),
-                (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-stat-val amber`, children: `3-Lvl` }), (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Team Bonus` })] })
-              ]
-            }),
-
-            (0, G.jsxs)(`section`, {
-              style: { display: `flex`, flexDirection: `column`, gap: `10px` },
-              children: [
-                (0, G.jsxs)(`div`, {
-                  className: `swl-plan-card swl-plan-rupee`,
-                  onClick: () => nav(signupUrl),
-                  children: [
-                    (0, G.jsx)(`span`, { className: `swl-plan-badge hot`, children: `Hot` }),
-                    (0, G.jsx)(`div`, { className: `swl-plan-name`, children: `Buy Rupee` }),
-                    (0, G.jsxs)(`div`, {
-                      className: `swl-plan-grid`,
-                      children: [
-                        (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-plan-lbl`, children: `Rewards` }), (0, G.jsx)(`div`, { className: `swl-plan-rate`, children: `10% + 8` })] }),
-                        (0, G.jsxs)(`div`, { className: `swl-plan-example`, children: [`Pay ₹10,000`, (0, G.jsx)(`br`, {}), (0, G.jsx)(`strong`, { children: `Receive ₹11,008` })] })
-                      ]
-                    })
-                  ]
-                }),
-                (0, G.jsxs)(`div`, {
-                  className: `swl-plan-card swl-plan-usdt`,
-                  onClick: () => nav(signupUrl),
-                  children: [
-                    (0, G.jsx)(`span`, { className: `swl-plan-badge pop`, children: `Popular` }),
-                    (0, G.jsx)(`div`, { className: `swl-plan-name`, children: `Buy USDT` }),
-                    (0, G.jsx)(`div`, { style: { fontSize: `11px`, color: `#2563eb`, fontWeight: 700, marginTop: `2px` }, children: `20% profit per order` }),
-                    (0, G.jsxs)(`div`, {
-                      className: `swl-plan-grid`,
-                      children: [
-                        (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-plan-lbl`, children: `Binance Price (RS)` }), (0, G.jsx)(`div`, { className: `swl-plan-price-val`, children: `₹100` })] }),
-                        (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-plan-lbl`, children: `Platform Price (RS)` }), (0, G.jsx)(`div`, { className: `swl-plan-price-val`, style: { color: `#2563eb` }, children: `₹120` })] })
-                      ]
+                    (0, G.jsxs)(`button`, { type: `button`, onClick: () => nav(signupUrl), className: `swl-btn-white`, children: [`Get Started Free`, (0, G.jsx)(`i`, { className: `fas fa-arrow-right` })] }),
+                    (0, G.jsxs)(`a`, {
+                      href: apkUrl,
+                      className: `swl-btn-glass`,
+                      children: [(0, G.jsx)(`img`, { src: `/playstore_icon.png`, alt: `Play Store`, className: `swl-ps-icon` }), `Download APK`]
                     })
                   ]
                 })
@@ -20681,51 +20646,30 @@ const SkyWorkLanding = () => {
             }),
 
             (0, G.jsxs)(`section`, {
-              className: `swl-card`,
+              className: `swl-card swl-stats-3`,
               children: [
                 (0, G.jsxs)(`div`, {
-                  className: `swl-sec-head`,
+                  className: `swl-stat-item`,
                   children: [
-                    (0, G.jsx)(`span`, { className: `swl-sec-title`, children: `Supported Payment Methods` }),
-                    (0, G.jsx)(`span`, { className: `swl-sec-sub`, children: `Instant Settlement` })
+                    (0, G.jsx)(`div`, { className: `swl-stat-ico blue`, children: (0, G.jsx)(`i`, { className: `fas fa-percent` }) }),
+                    (0, G.jsx)(`div`, { className: `swl-stat-val`, children: `10%+8` }),
+                    (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Bonus Rate` })
                   ]
                 }),
                 (0, G.jsxs)(`div`, {
-                  className: `swl-pm-grid`,
+                  className: `swl-stat-item`,
                   children: [
-                    (0, G.jsxs)(`div`, { className: `swl-pm-tile`, children: [(0, G.jsx)(`img`, { src: `/phonepe_icon.png`, alt: `PhonePe` }), (0, G.jsx)(`span`, { children: `PhonePe` })] }),
-                    (0, G.jsxs)(`div`, { className: `swl-pm-tile`, children: [(0, G.jsx)(`img`, { src: `/gpay_icon.png`, alt: `GPay` }), (0, G.jsx)(`span`, { children: `GPay` })] }),
-                    (0, G.jsxs)(`div`, { className: `swl-pm-tile`, children: [(0, G.jsx)(`img`, { src: `/paytm_icon.png`, alt: `Paytm` }), (0, G.jsx)(`span`, { children: `Paytm` })] }),
-                    (0, G.jsxs)(`div`, { className: `swl-pm-tile`, children: [(0, G.jsx)(`img`, { src: `/bhim_icon.png`, alt: `BHIM` }), (0, G.jsx)(`span`, { children: `BHIM` })] })
+                    (0, G.jsx)(`div`, { className: `swl-stat-ico green`, children: (0, G.jsx)(`i`, { className: `fas fa-bolt` }) }),
+                    (0, G.jsx)(`div`, { className: `swl-stat-val`, children: `<60s` }),
+                    (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Settlement` })
                   ]
                 }),
                 (0, G.jsxs)(`div`, {
-                  className: `swl-pm-foot`,
+                  className: `swl-stat-item`,
                   children: [
-                    (0, G.jsxs)(`span`, { children: [(0, G.jsx)(`i`, { className: `fas fa-university` }), `IMPS / Bank Transfer`] }),
-                    (0, G.jsxs)(`span`, { children: [(0, G.jsx)(`i`, { className: `fas fa-shield-alt` }), `USDT (TRC20)`] })
-                  ]
-                })
-              ]
-            }),
-
-            (0, G.jsxs)(`section`, {
-              className: `swl-card`,
-              children: [
-                (0, G.jsxs)(`div`, {
-                  className: `swl-sec-head`,
-                  children: [
-                    (0, G.jsx)(`span`, { className: `swl-sec-title`, children: `How SkyWork Works` }),
-                    (0, G.jsx)(`span`, { className: `swl-sec-sub`, children: `4 Simple Steps` })
-                  ]
-                }),
-                (0, G.jsxs)(`div`, {
-                  className: `swl-steps`,
-                  children: [
-                    (0, G.jsxs)(`div`, { className: `swl-step`, children: [(0, G.jsx)(`div`, { className: `swl-step-num`, children: `01` }), (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-step-title`, children: `Create Free Account` }), (0, G.jsx)(`div`, { className: `swl-step-desc`, children: `Register using your mobile number with instant OTP verification in under 30 seconds.` })] })] }),
-                    (0, G.jsxs)(`div`, { className: `swl-step`, children: [(0, G.jsx)(`div`, { className: `swl-step-num`, children: `02` }), (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-step-title`, children: `Select Buy Rupee or USDT` }), (0, G.jsx)(`div`, { className: `swl-step-desc`, children: `Choose your preferred deposit slab with transparent bonus rates calculated upfront.` })] })] }),
-                    (0, G.jsxs)(`div`, { className: `swl-step`, children: [(0, G.jsx)(`div`, { className: `swl-step-num`, children: `03` }), (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-step-title`, children: `Pay Inside SkyWork & Submit UTR` }), (0, G.jsx)(`div`, { className: `swl-step-desc`, children: `Live UPI QR, ID & remark load right inside the app. Pay via any UPI app and submit your 12-digit UTR.` })] })] }),
-                    (0, G.jsxs)(`div`, { className: `swl-step`, children: [(0, G.jsx)(`div`, { className: `swl-step-num`, children: `04` }), (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-step-title`, children: `Instant Credit & Withdrawal` }), (0, G.jsx)(`div`, { className: `swl-step-desc`, children: `Verified payments credit your wallet automatically with 24/7 direct bank/UPI withdrawal access.` })] })] })
+                    (0, G.jsx)(`div`, { className: `swl-stat-ico indigo`, children: (0, G.jsx)(`i`, { className: `fas fa-chart-line` }) }),
+                    (0, G.jsx)(`div`, { className: `swl-stat-val`, children: `24/7` }),
+                    (0, G.jsx)(`div`, { className: `swl-stat-lbl`, children: `Live Orders` })
                   ]
                 })
               ]
@@ -20784,11 +20728,62 @@ const SkyWorkLanding = () => {
                 (0, G.jsxs)(`div`, {
                   className: `swl-sec-head`,
                   children: [
+                    (0, G.jsx)(`span`, { className: `swl-sec-title`, children: `Supported Payment Methods` }),
+                    (0, G.jsx)(`span`, { className: `swl-sec-sub`, children: `Instant Settlement` })
+                  ]
+                }),
+                (0, G.jsxs)(`div`, {
+                  className: `swl-pm-grid`,
+                  children: [
+                    (0, G.jsxs)(`div`, { className: `swl-pm-tile`, children: [(0, G.jsx)(`img`, { src: `/phonepe_icon.png`, alt: `PhonePe` }), (0, G.jsx)(`span`, { children: `PhonePe` })] }),
+                    (0, G.jsxs)(`div`, { className: `swl-pm-tile`, children: [(0, G.jsx)(`img`, { src: `/gpay_icon.png`, alt: `GPay` }), (0, G.jsx)(`span`, { children: `GPay` })] }),
+                    (0, G.jsxs)(`div`, { className: `swl-pm-tile`, children: [(0, G.jsx)(`img`, { src: `/paytm_icon.png`, alt: `Paytm` }), (0, G.jsx)(`span`, { children: `Paytm` })] }),
+                    (0, G.jsxs)(`div`, { className: `swl-pm-tile`, children: [(0, G.jsx)(`img`, { src: `/bhim_icon.png`, alt: `BHIM` }), (0, G.jsx)(`span`, { children: `BHIM` })] })
+                  ]
+                }),
+                (0, G.jsxs)(`div`, {
+                  className: `swl-pm-foot`,
+                  children: [
+                    (0, G.jsxs)(`span`, { children: [(0, G.jsx)(`i`, { className: `fas fa-university` }), `IMPS / Bank Transfer`] }),
+                    (0, G.jsxs)(`span`, { children: [(0, G.jsx)(`i`, { className: `fas fa-shield-alt` }), `USDT (TRC20)`] })
+                  ]
+                })
+              ]
+            }),
+
+            (0, G.jsxs)(`section`, {
+              className: `swl-card`,
+              children: [
+                (0, G.jsxs)(`div`, {
+                  className: `swl-sec-head`,
+                  children: [
+                    (0, G.jsx)(`span`, { className: `swl-sec-title`, children: `How SkyWork Works` }),
+                    (0, G.jsx)(`span`, { className: `swl-sec-sub`, children: `4 Simple Steps` })
+                  ]
+                }),
+                (0, G.jsxs)(`div`, {
+                  className: `swl-steps`,
+                  children: [
+                    (0, G.jsxs)(`div`, { className: `swl-step`, children: [(0, G.jsx)(`div`, { className: `swl-step-num`, children: `01` }), (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-step-title`, children: `Create Free Account` }), (0, G.jsx)(`div`, { className: `swl-step-desc`, children: `Register using your mobile number with instant OTP verification in under 30 seconds.` })] })] }),
+                    (0, G.jsxs)(`div`, { className: `swl-step`, children: [(0, G.jsx)(`div`, { className: `swl-step-num`, children: `02` }), (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-step-title`, children: `Choose Your Deposit Slab` }), (0, G.jsx)(`div`, { className: `swl-step-desc`, children: `Pick any order amount with transparent bonus rates calculated upfront before you pay.` })] })] }),
+                    (0, G.jsxs)(`div`, { className: `swl-step`, children: [(0, G.jsx)(`div`, { className: `swl-step-num`, children: `03` }), (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-step-title`, children: `Pay Inside SkyWork & Submit UTR` }), (0, G.jsx)(`div`, { className: `swl-step-desc`, children: `Live UPI QR, ID & remark load directly inside the app. Pay with any UPI app and submit your 12-digit UTR.` })] })] }),
+                    (0, G.jsxs)(`div`, { className: `swl-step`, children: [(0, G.jsx)(`div`, { className: `swl-step-num`, children: `04` }), (0, G.jsxs)(`div`, { children: [(0, G.jsx)(`div`, { className: `swl-step-title`, children: `Instant Credit & Withdrawal` }), (0, G.jsx)(`div`, { className: `swl-step-desc`, children: `Verified payments credit your wallet automatically with 24/7 direct bank/UPI withdrawal access.` })] })] })
+                  ]
+                })
+              ]
+            }),
+
+            (0, G.jsxs)(`section`, {
+              className: `swl-card`,
+              children: [
+                (0, G.jsxs)(`div`, {
+                  className: `swl-sec-head`,
+                  children: [
                     (0, G.jsx)(`span`, { className: `swl-sec-title`, children: `3-Level Referral Commission` }),
                     (0, G.jsx)(`span`, { className: `swl-sec-sub`, children: `Lifetime Rewards` })
                   ]
                 }),
-                (0, G.jsx)(`div`, { style: { fontSize: `11.5px`, color: `#64748b`, lineHeight: 1.45 }, children: `Invite friends and earn automatic commissions every time your team completes a Buy Rupee or USDT order.` }),
+                (0, G.jsx)(`div`, { style: { fontSize: `11.5px`, color: `#64748b`, lineHeight: 1.45 }, children: `Invite friends and earn automatic commissions every time your team completes a deposit order.` }),
                 (0, G.jsxs)(`div`, {
                   className: `swl-comm-grid`,
                   children: [
@@ -20814,7 +20809,7 @@ const SkyWorkLanding = () => {
         (0, G.jsxs)(`div`, {
           className: `swl-bottom-bar`,
           children: [
-            (0, G.jsx)(`a`, { href: apkUrl, className: `swl-dl-sq`, title: `Download APK`, children: (0, G.jsx)(`i`, { className: `fas fa-download` }) }),
+            (0, G.jsx)(`a`, { href: apkUrl, className: `swl-dl-sq`, title: `Download App`, children: (0, G.jsx)(`img`, { src: `/playstore_icon.png`, alt: `Play Store` }) }),
             (0, G.jsxs)(`button`, { type: `button`, onClick: () => nav(signupUrl), className: `swl-btn-primary swl-cta-full`, children: [`Create Free Account`, (0, G.jsx)(`i`, { className: `fas fa-arrow-right` })] })
           ]
         })
