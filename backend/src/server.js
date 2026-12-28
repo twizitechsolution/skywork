@@ -376,6 +376,7 @@ app.get('/api/admin/stats', adminAuth, adminController.getDashboardStats);
 app.get('/api/admin/reports', adminAuth, adminController.getReportsData);
 app.get('/api/admin/users', adminAuth, adminController.getUsersList);
 app.post('/api/admin/users/:id/toggle-block', adminAuth, adminController.toggleUserBlock);
+app.post('/api/admin/users/:id/toggle-red-flag', adminAuth, adminController.toggleUserRedFlag);
 app.get('/api/admin/orders', adminAuth, async (req, res) => {
   try {
     const list = await query.all(`

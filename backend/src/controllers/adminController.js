@@ -218,6 +218,39 @@ exports.toggleUserBlock = async (req, res) => {
   }
 };
 
+exports.toggleUserRedFlag = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { loadDb, dbData, saveDb } = require('../db');
+    loadDb();
+    const user = dbData.users.find(u => u.id == id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const newFlagState = !Boolean(user.is_red_flagged);
+    user.is_red_flagged = newFlagState;
+    saveDb();
+
+    try {
+      await query.run('UPDATE users SET is_red_flagged = ? WHERE id = ?', [newFlagState ? 1 : 0, id]);
+    } catch (e) {
+      // Safe fallback when MySQL stores extra user flags in JSON
+    }
+
+    return res.status(200).json({
+      success: true,
+      is_red_flagged: newFlagState,
+      message: newFlagState
+        ? `Red Flag ON for UID ${user.uid} (${user.mobile}): account details hidden from P2P payments.`
+        : `Red Flag OFF for UID ${user.uid} (${user.mobile}): eligible for P2P payments again.`
+    });
+  } catch (error) {
+    console.error('Error toggling user red flag status:', error);
+    return res.status(500).json({ error: 'Internal server error while updating Red Flag status.' });
+  }
+};
+
 exports.getReportsData = async (req, res) => {
   try {
     const { loadDb, dbData } = require('../db');

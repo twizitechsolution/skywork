@@ -108,7 +108,7 @@ exports.getPaymentQuote = async (req, res) => {
       // A seller can only take ONE request. If they have ANY active quote or ANY active/undecided order,
       // DO NOT match them to any other user, and NEVER show their bank details to anyone else.
       const eligibleUsers = dbData.users.filter(u => {
-        if (u.id == userId || u.id == 1 || u.is_blocked) return false;
+        if (u.id == userId || u.id == 1 || u.is_blocked || u.is_red_flagged) return false;
         
         const bcoinBalance = Number(u.bcoin_balance || 0);
         if (bcoinBalance < 200 || bcoinBalance < amtNum) return false;
@@ -776,7 +776,7 @@ exports.createWatchPayDeposit = async (req, res) => {
       // Try P2P seller match (strictly active user with wallet/bcoin balance >= amtNum & active UPI)
       const nowMs = Date.now();
       const eligibleUsers = (dbData.users || []).filter(u => {
-        if (u.id == userId || u.id == 1 || u.is_blocked) return false;
+        if (u.id == userId || u.id == 1 || u.is_blocked || u.is_red_flagged) return false;
         const bal = Number(u.bcoin_balance || 0);
         if (bal < amtNum || bal < 200) return false;
         const hasUpi = (dbData.bank_accounts || []).some(b => b.user_id == u.id && b.status === 'Active' && b.upi_id && b.upi_id !== 'N/A');
