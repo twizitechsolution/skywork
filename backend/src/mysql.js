@@ -185,6 +185,11 @@ const TABLE_STATEMENTS = [
     \`upi_ids\` TEXT DEFAULT NULL,
     \`winpey_api_key\` VARCHAR(255) DEFAULT NULL,
     \`winpey_api_secret\` VARCHAR(255) DEFAULT NULL,
+    \`watchpay_enabled\` TINYINT(1) DEFAULT 0,
+    \`watchpay_base_url\` VARCHAR(255) DEFAULT 'https://watchpay.cc',
+    \`watchpay_api_key\` VARCHAR(255) DEFAULT NULL,
+    \`watchpay_api_secret\` VARCHAR(255) DEFAULT NULL,
+    \`watchpay_payout_enabled\` TINYINT(1) DEFAULT 0,
     \`orders_repaired_v2\` TINYINT(1) DEFAULT 1,
     \`history_split_repaired\` TINYINT(1) DEFAULT 1,
     \`extra_json\` JSON DEFAULT NULL
@@ -233,11 +238,21 @@ async function initMysql() {
       for (const stmt of TABLE_STATEMENTS) {
         await conn.query(stmt);
       }
-      // Ensure proof_channel_link column exists on pre-existing tables
-      try {
-        await conn.query("ALTER TABLE `settings` ADD COLUMN `proof_channel_link` VARCHAR(255) DEFAULT 'https://t.me/skyworkxcwdrl'");
-      } catch (alterErr) {
-        // Ignore duplicate column error (ER_DUP_FIELDNAME)
+      // Ensure newer columns exist on pre-existing tables
+      const alterStmts = [
+        "ALTER TABLE `settings` ADD COLUMN `proof_channel_link` VARCHAR(255) DEFAULT 'https://t.me/skyworkxcwdrl'",
+        "ALTER TABLE `settings` ADD COLUMN `watchpay_enabled` TINYINT(1) DEFAULT 0",
+        "ALTER TABLE `settings` ADD COLUMN `watchpay_base_url` VARCHAR(255) DEFAULT 'https://watchpay.cc'",
+        "ALTER TABLE `settings` ADD COLUMN `watchpay_api_key` VARCHAR(255) DEFAULT NULL",
+        "ALTER TABLE `settings` ADD COLUMN `watchpay_api_secret` VARCHAR(255) DEFAULT NULL",
+        "ALTER TABLE `settings` ADD COLUMN `watchpay_payout_enabled` TINYINT(1) DEFAULT 0"
+      ];
+      for (const alterSql of alterStmts) {
+        try {
+          await conn.query(alterSql);
+        } catch (alterErr) {
+          // Ignore duplicate column error (ER_DUP_FIELDNAME)
+        }
       }
       mysqlConnected = true;
       console.log(`[MySQL] Connected to ${cfg.host}:${cfg.port}/${cfg.database} and verified all 14 tables.`);
@@ -434,6 +449,11 @@ async function loadFromMysql() {
         upi_ids: settingsRows[0].upi_ids || '',
         winpey_api_key: settingsRows[0].winpey_api_key,
         winpey_api_secret: settingsRows[0].winpey_api_secret,
+        watchpay_enabled: Boolean(settingsRows[0].watchpay_enabled),
+        watchpay_base_url: settingsRows[0].watchpay_base_url || 'https://watchpay.cc',
+        watchpay_api_key: settingsRows[0].watchpay_api_key || '',
+        watchpay_api_secret: settingsRows[0].watchpay_api_secret || '',
+        watchpay_payout_enabled: Boolean(settingsRows[0].watchpay_payout_enabled),
         orders_repaired_v2: Boolean(settingsRows[0].orders_repaired_v2),
         history_split_repaired: Boolean(settingsRows[0].history_split_repaired)
       } : {},
@@ -644,14 +664,17 @@ async function syncToMysql(dbData, idTrackers) {
 
     // 12. Settings
     const s = dbData.settings || {};
-    const settingKnown = ['id', 'level1_commission', 'level2_commission', 'level3_commission', 'telegram_link', 'proof_channel_link', 'payment_mode', 'upi_ids', 'winpey_api_key', 'winpey_api_secret', 'orders_repaired_v2', 'history_split_repaired'];
+    const settingKnown = ['id', 'level1_commission', 'level2_commission', 'level3_commission', 'telegram_link', 'proof_channel_link', 'payment_mode', 'upi_ids', 'winpey_api_key', 'winpey_api_secret', 'watchpay_enabled', 'watchpay_base_url', 'watchpay_api_key', 'watchpay_api_secret', 'watchpay_payout_enabled', 'orders_repaired_v2', 'history_split_repaired'];
     await conn.query(
-      `INSERT INTO \`settings\` (id, level1_commission, level2_commission, level3_commission, telegram_link, proof_channel_link, payment_mode, upi_ids, winpey_api_key, winpey_api_secret, orders_repaired_v2, history_split_repaired, extra_json)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO \`settings\` (id, level1_commission, level2_commission, level3_commission, telegram_link, proof_channel_link, payment_mode, upi_ids, winpey_api_key, winpey_api_secret, watchpay_enabled, watchpay_base_url, watchpay_api_key, watchpay_api_secret, watchpay_payout_enabled, orders_repaired_v2, history_split_repaired, extra_json)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
        level1_commission=VALUES(level1_commission), level2_commission=VALUES(level2_commission), level3_commission=VALUES(level3_commission),
        telegram_link=VALUES(telegram_link), proof_channel_link=VALUES(proof_channel_link), payment_mode=VALUES(payment_mode), upi_ids=VALUES(upi_ids),
        winpey_api_key=VALUES(winpey_api_key), winpey_api_secret=VALUES(winpey_api_secret),
+       watchpay_enabled=VALUES(watchpay_enabled), watchpay_base_url=VALUES(watchpay_base_url),
+       watchpay_api_key=VALUES(watchpay_api_key), watchpay_api_secret=VALUES(watchpay_api_secret),
+       watchpay_payout_enabled=VALUES(watchpay_payout_enabled),
        orders_repaired_v2=VALUES(orders_repaired_v2), history_split_repaired=VALUES(history_split_repaired), extra_json=VALUES(extra_json)`,
       [
         Number(s.level1_commission ?? 5),
@@ -663,6 +686,11 @@ async function syncToMysql(dbData, idTrackers) {
         s.upi_ids || '',
         s.winpey_api_key || null,
         s.winpey_api_secret || null,
+        s.watchpay_enabled ? 1 : 0,
+        (s.watchpay_base_url || 'https://watchpay.cc').replace(/\/+$/, ''),
+        s.watchpay_api_key || null,
+        s.watchpay_api_secret || null,
+        s.watchpay_payout_enabled ? 1 : 0,
         s.orders_repaired_v2 ? 1 : 0,
         s.history_split_repaired ? 1 : 0,
         stripExtra(s, settingKnown)

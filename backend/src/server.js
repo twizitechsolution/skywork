@@ -191,6 +191,9 @@ app.post('/api/orders', authMiddleware, orderController.createOrder);
 app.post('/api/orders/utr', authMiddleware, orderController.submitUtr);
 app.post('/api/orders/:orderId/submit-p2p', authMiddleware, orderController.createOrder);
 app.post('/api/orders/check-status', authMiddleware, orderController.checkOrderStatus);
+app.post('/api/orders/watchpay-create', authMiddleware, orderController.createWatchPayDeposit);
+app.post('/api/orders/watchpay-bind-utr', authMiddleware, orderController.bindWatchPayUtr);
+app.get('/api/orders/watchpay-status', orderController.getWatchPayStatus);
 
 // 4b. Dynamic Carousel Banners Route
 app.get('/api/sliders', async (req, res) => {
@@ -345,8 +348,20 @@ app.get('/api/price-ranges', async (req, res) => {
 
 app.get('/api/settings', async (req, res) => {
   try {
-    const config = await query.get('SELECT * FROM settings LIMIT 1');
-    return res.json({ success: true, settings: config });
+    const config = (await query.get('SELECT * FROM settings LIMIT 1')) || {};
+    // NEVER expose watchpay_api_secret or watchpay_api_key to public/frontend
+    const safeSettings = {
+      level1_commission: Number(config.level1_commission ?? 10),
+      level2_commission: Number(config.level2_commission ?? 5),
+      level3_commission: Number(config.level3_commission ?? 2),
+      telegram_link: config.telegram_link || 'https://t.me/SkyWork',
+      proof_channel_link: config.proof_channel_link || 'https://t.me/skyworkxcwdrl',
+      payment_mode: config.payment_mode || 'manual',
+      upi_ids: config.upi_ids || '',
+      watchpay_enabled: Boolean(config.watchpay_enabled),
+      watchpay_payout_enabled: Boolean(config.watchpay_payout_enabled)
+    };
+    return res.json({ success: true, settings: safeSettings });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -577,11 +592,23 @@ app.delete('/api/admin/messages/:id', adminAuth, async (req, res) => {
   }
 });
 
-// Commission Setup Settings Routes
+// Admin Settings Routes
 app.get('/api/admin/settings', adminAuth, async (req, res) => {
   try {
-    const config = await query.get('SELECT * FROM settings LIMIT 1');
-    return res.json({ success: true, settings: config });
+    const config = (await query.get('SELECT * FROM settings LIMIT 1')) || {};
+    // Mask WatchPay API Secret — never send raw secret to browser
+    const masked = {
+      ...config,
+      watchpay_enabled: Boolean(config.watchpay_enabled),
+      watchpay_base_url: config.watchpay_base_url || 'https://watchpay.cc',
+      watchpay_api_key: config.watchpay_api_key || '',
+      watchpay_api_secret: '',
+      has_watchpay_secret: Boolean(config.watchpay_api_secret),
+      watchpay_payout_enabled: Boolean(config.watchpay_payout_enabled),
+      winpey_api_key: undefined,
+      winpey_api_secret: undefined
+    };
+    return res.json({ success: true, settings: masked });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -589,19 +616,42 @@ app.get('/api/admin/settings', adminAuth, async (req, res) => {
 
 app.post('/api/admin/settings', adminAuth, async (req, res) => {
   try {
-    const { level1_commission, level2_commission, level3_commission, telegram_link, proof_channel_link, winpey_api_key, winpey_api_secret, payment_mode, upi_ids } = req.body;
-    await query.run('UPDATE settings SET level1_commission = ?, level2_commission = ?, level3_commission = ?, telegram_link = ?, winpey_api_key = ?, winpey_api_secret = ?, payment_mode = ?, upi_ids = ?, proof_channel_link = ?', [
-      Number(level1_commission || 0),
-      Number(level2_commission || 0),
-      Number(level3_commission || 0),
-      telegram_link || "https://t.me/SkyWork",
-      winpey_api_key || "488b923c-2b03-465e-b9df-55d018124e0c",
-      winpey_api_secret || "fc4a56a2439f47c19213c747ee5693c6",
-      payment_mode || "gateway",
-      upi_ids || "",
-      proof_channel_link || "https://t.me/skyworkxcwdrl"
-    ]);
-    return res.json({ success: true, message: 'Settings updated successfully!' });
+    const {
+      level1_commission,
+      level2_commission,
+      level3_commission,
+      telegram_link,
+      proof_channel_link,
+      payment_mode,
+      upi_ids,
+      watchpay_enabled,
+      watchpay_base_url,
+      watchpay_api_key,
+      watchpay_api_secret,
+      watchpay_payout_enabled
+    } = req.body;
+
+    const cleanBaseUrl = String(watchpay_base_url || 'https://watchpay.cc').trim().replace(/\/+$/, '') || 'https://watchpay.cc';
+    const cleanSecret = watchpay_api_secret !== undefined ? String(watchpay_api_secret).trim() : '';
+
+    await query.run(
+      'UPDATE settings SET level1_commission = ?, level2_commission = ?, level3_commission = ?, telegram_link = ?, payment_mode = ?, upi_ids = ?, proof_channel_link = ?, watchpay_enabled = ?, watchpay_base_url = ?, watchpay_api_key = ?, watchpay_api_secret = ?, watchpay_payout_enabled = ?',
+      [
+        Number(level1_commission || 0),
+        Number(level2_commission || 0),
+        Number(level3_commission || 0),
+        telegram_link || "https://t.me/SkyWork",
+        payment_mode || "manual",
+        upi_ids || "",
+        proof_channel_link || "https://t.me/skyworkxcwdrl",
+        Boolean(watchpay_enabled),
+        cleanBaseUrl,
+        watchpay_api_key !== undefined ? String(watchpay_api_key).trim() : "",
+        cleanSecret,
+        Boolean(watchpay_payout_enabled)
+      ]
+    );
+    return res.json({ success: true, message: 'Admin settings updated successfully!' });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -762,6 +812,106 @@ app.post('/api/withdrawals', authMiddleware, async (req, res) => {
     }
 
     const newId = ++idTrackers.withdrawals;
+    const crypto = require('crypto');
+    const watchpayService = require('./services/watchpayService');
+    const wpCfg = await watchpayService.getWatchPayConfig();
+    const settings = dbData.settings || {};
+
+    // Automated WatchPay Pay-out when watchpay_payout_enabled is ON
+    if (wpCfg.enabled && wpCfg.payoutEnabled && wpCfg.apiKey && wpCfg.apiSecret) {
+      const merchantOrderId = `WD_${Date.now()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      user.bcoin_balance = Number((Number(user.bcoin_balance) - amtNum).toFixed(2));
+
+      const withdrawalRec = {
+        id: newId,
+        user_id: userId,
+        merchant_order_id: merchantOrderId,
+        platform_order_id: '',
+        gateway: 'watchpay',
+        amount: amtNum,
+        amount_pending: 0,
+        fee_charged: 0,
+        account_name: bank.account_holder,
+        account_number: bank.account_number,
+        ifsc_code: bank.ifsc_code,
+        status: 'PROCESSING',
+        utr: '',
+        fail_reason: '',
+        raw_callback: null,
+        bank_account_id: bankAccountId,
+        created_at: new Date().toISOString(),
+        completed_at: null
+      };
+      dbData.withdrawals.push(withdrawalRec);
+
+      const desc = `WatchPay Payout (${merchantOrderId}) to ${bank.bank_name} A/C: ${bank.account_number}`;
+      dbData.transactions.push({
+        id: ++idTrackers.transactions,
+        user_id: userId,
+        type: 'Withdraw',
+        amount: -amtNum,
+        balance_after: user.bcoin_balance,
+        status: 'PROCESSING',
+        order_id: merchantOrderId,
+        description: desc,
+        created_at: new Date().toISOString()
+      });
+      saveDb();
+
+      const origin = req.headers.origin || (req.headers.host ? `${req.protocol}://${req.headers.host}` : '');
+      const publicBaseUrl = process.env.PUBLIC_URL || (origin && !origin.includes('localhost') ? origin : (process.env.APP_URL || 'https://skywork.us.cc'));
+      const notifyUrl = `${publicBaseUrl.replace(/\/+$/, '')}/api/webhooks/watchpay/payout`;
+
+      try {
+        const wpPayout = await watchpayService.createPayout({
+          merchant_order_id: merchantOrderId,
+          amount: amtNum,
+          account_name: bank.account_holder,
+          account_number: bank.account_number,
+          ifsc_code: bank.ifsc_code,
+          notify_url: notifyUrl,
+          ext: String(userId)
+        });
+
+        loadDb();
+        const wRec = dbData.withdrawals.find(x => x.id === newId);
+        if (wRec) {
+          wRec.platform_order_id = wpPayout.order_id || '';
+          wRec.status = String(wpPayout.status || 'PROCESSING').toUpperCase();
+          saveDb();
+        }
+        return res.json({
+          success: true,
+          message: 'Automated WatchPay withdrawal initiated!',
+          withdrawal: wRec
+        });
+      } catch (payoutErr) {
+        // Immediate atomic refund if upstream WatchPay payout API fails
+        loadDb();
+        const uRec = dbData.users.find(u => u.id == userId);
+        const wRec = dbData.withdrawals.find(x => x.id === newId);
+        if (uRec && wRec && wRec.status !== 'FAILED') {
+          uRec.bcoin_balance = Number((Number(uRec.bcoin_balance) + amtNum).toFixed(2));
+          wRec.status = 'FAILED';
+          wRec.fail_reason = payoutErr.message || 'Upstream payout API error';
+          wRec.completed_at = new Date().toISOString();
+          dbData.transactions.push({
+            id: ++idTrackers.transactions,
+            user_id: userId,
+            type: 'Refund',
+            amount: amtNum,
+            balance_after: uRec.bcoin_balance,
+            status: 'SUCCESS',
+            order_id: merchantOrderId,
+            description: `Auto-refund for failed WatchPay payout ${merchantOrderId}: ${wRec.fail_reason}`,
+            created_at: new Date().toISOString()
+          });
+          saveDb();
+        }
+        return res.status(400).json({ error: payoutErr.message || 'WatchPay payout failed; amount refunded to wallet.' });
+      }
+    }
+
     dbData.withdrawals.push({
       id: newId,
       user_id: userId,
@@ -1385,143 +1535,142 @@ if (!process.env.VERCEL) {
   cron15m.unref?.();
 }
 
-// Winpey Payment Gateway Callback Notification Webhook
-const { processAutoApproval, winpeyCreatePayout } = require('./controllers/orderController');
-// ─── WINPEY PAYMENT GATEWAY WEBHOOK & RETURN HANDLERS ─────────────────────────
-const handlePaymentCallback = async (req, res) => {
-  try {
-    const data = { ...req.query, ...req.body };
-    console.log('[Winpey Webhook] Received payload:', JSON.stringify(data));
+// ─── WATCHPAY PAYMENT GATEWAY WEBHOOKS & RETURN HANDLERS ──────────────────────
+const watchpayService = require('./services/watchpayService');
 
-    // Log callback payload to file for audit tracking
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const logPath = path.join(__dirname, '../data/callback_debug.jsonl');
-      const logEntry = JSON.stringify({
-        timestamp: new Date().toISOString(),
-        method: req.method,
-        headers: req.headers,
-        query: req.query,
-        body: req.body
-      }) + '\n';
-      fs.appendFileSync(logPath, logEntry, 'utf8');
-    } catch (logErr) {
-      console.error('Failed to log callback to file:', logErr);
+/**
+ * 1. WatchPay Deposit Webhook: POST /api/webhooks/watchpay/deposit
+ * Strict SHA256 constant-time signature verification + atomic idempotency.
+ */
+app.post('/api/webhooks/watchpay/deposit', async (req, res) => {
+  try {
+    const data = req.body && typeof req.body === 'object' ? req.body : {};
+    console.log('[WatchPay Deposit Webhook] Received:', JSON.stringify(data));
+
+    const cfg = await watchpayService.getWatchPayConfig();
+    if (!cfg.apiSecret || !watchpayService.verifySignature(data, cfg.apiSecret)) {
+      console.warn('[WatchPay Deposit Webhook] Invalid signature rejected.');
+      return res.status(400).type('text/plain').send('invalid sign');
     }
 
-    const targetOrderId = data.ext || 
-                          data.merchant_order_id || 
-                          data.mchOrderNo || 
-                          data.out_trade_no || 
-                          data.order_id || 
-                          data.orderId || 
-                          data.orderNo || 
-                          data.merchantOrderNo || 
-                          data.mch_order_no || 
-                          data.tradeNo ||
-                          data.merchantOrderId;
+    const merchantOrderId = data.merchant_order_id || data.ext;
+    loadDb();
+    const order = (dbData.orders || []).find(
+      o => o.merchant_order_id === merchantOrderId || o.order_id === merchantOrderId || (data.platform_order_id && o.platform_order_id === data.platform_order_id)
+    );
 
-    const rawStatus = String(data.status || data.payStatus || data.orderStatus || data.state || data.code || data.tradeResult || 'SUCCESS').toUpperCase();
-    const isSuccess = ['SUCCESS', 'PAID', 'COMPLETED', '1', '200', '0', '0000', 'TRUE'].includes(rawStatus) || !data.status;
+    if (!order) {
+      console.warn(`[WatchPay Deposit Webhook] Order not found: ${merchantOrderId}`);
+      return res.status(200).type('text/plain').send('success');
+    }
 
-    if (isSuccess) {
-      const approved = await processAutoApproval(targetOrderId, data.order_id || data.pay_order_id || 'WINPEY_AUTO');
-      if (approved) {
-        console.log(`[Winpey Webhook] Auto-approved order ${targetOrderId} successfully.`);
+    const statusUpper = String(data.status || '').toUpperCase();
+    if (statusUpper === 'SUCCESS' || statusUpper === 'PARTIAL') {
+      await orderController.completeWatchPayDeposit(order, data);
+    } else if (statusUpper === 'FAILED') {
+      await orderController.failWatchPayDeposit(order, data);
+    }
+
+    return res.status(200).type('text/plain').send('success');
+  } catch (err) {
+    console.error('[WatchPay Deposit Webhook] Error:', err);
+    return res.status(500).type('text/plain').send('error');
+  }
+});
+
+/**
+ * 2. WatchPay Payout Webhook: POST /api/webhooks/watchpay/payout
+ * Strict SHA256 constant-time signature verification + atomic idempotency + atomic refund on FAILED.
+ */
+app.post('/api/webhooks/watchpay/payout', async (req, res) => {
+  try {
+    const data = req.body && typeof req.body === 'object' ? req.body : {};
+    console.log('[WatchPay Payout Webhook] Received:', JSON.stringify(data));
+
+    const cfg = await watchpayService.getWatchPayConfig();
+    if (!cfg.apiSecret || !watchpayService.verifySignature(data, cfg.apiSecret)) {
+      console.warn('[WatchPay Payout Webhook] Invalid signature rejected.');
+      return res.status(400).type('text/plain').send('invalid sign');
+    }
+
+    const merchantOrderId = data.merchant_order_id || data.ext;
+    if (!merchantOrderId) {
+      return res.status(200).type('text/plain').send('success');
+    }
+
+    if (orderController.processingWithdrawals.has(merchantOrderId)) {
+      return res.status(200).type('text/plain').send('success');
+    }
+    orderController.processingWithdrawals.add(merchantOrderId);
+
+    try {
+      loadDb();
+      const w = (dbData.withdrawals || []).find(
+        x => x.merchant_order_id === merchantOrderId || (data.platform_order_id && x.platform_order_id === data.platform_order_id)
+      );
+      if (!w) {
+        console.warn(`[WatchPay Payout Webhook] Withdrawal not found: ${merchantOrderId}`);
+        return res.status(200).type('text/plain').send('success');
       }
+
+      const curStatus = String(w.status || '').toUpperCase();
+      if (curStatus === 'SUCCESS' || curStatus === 'FAILED' || curStatus === 'COMPLETED') {
+        // Idempotent skip for duplicate webhooks
+        return res.status(200).type('text/plain').send('success');
+      }
+
+      const incomingStatus = String(data.status || '').toUpperCase();
+      if (incomingStatus === 'SUCCESS') {
+        w.status = 'SUCCESS';
+        w.utr = data.utr || w.utr || '';
+        w.platform_order_id = data.platform_order_id || w.platform_order_id || '';
+        w.raw_callback = data;
+        w.completed_at = new Date().toISOString();
+
+        const tx = (dbData.transactions || []).find(t => t.order_id === w.merchant_order_id && t.type === 'Withdraw');
+        if (tx) {
+          tx.status = 'SUCCESS';
+          if (w.utr) tx.description = `${tx.description} | UTR: ${w.utr}`;
+        }
+        saveDb();
+      } else if (incomingStatus === 'FAILED') {
+        w.status = 'FAILED';
+        w.fail_reason = data.fail_reason || 'Payout failed by WatchPay';
+        w.platform_order_id = data.platform_order_id || w.platform_order_id || '';
+        w.raw_callback = data;
+        w.completed_at = new Date().toISOString();
+
+        const tx = (dbData.transactions || []).find(t => t.order_id === w.merchant_order_id && t.type === 'Withdraw');
+        if (tx) tx.status = 'FAILED';
+
+        // Atomically refund deducted amount (+ fee if applicable) back to user's wallet
+        const user = (dbData.users || []).find(u => u.id == w.user_id);
+        if (user) {
+          const refundAmt = Number(w.amount || 0) + Number(w.fee_charged || 0);
+          user.bcoin_balance = Number((Number(user.bcoin_balance || 0) + refundAmt).toFixed(2));
+          dbData.transactions.push({
+            id: ++idTrackers.transactions,
+            user_id: user.id,
+            type: 'Refund',
+            amount: refundAmt,
+            balance_after: user.bcoin_balance,
+            status: 'SUCCESS',
+            order_id: w.merchant_order_id,
+            description: `Payout failed refund for ${w.merchant_order_id}: ${w.fail_reason}`,
+            created_at: new Date().toISOString()
+          });
+        }
+        saveDb();
+      }
+    } finally {
+      orderController.processingWithdrawals.delete(merchantOrderId);
     }
 
-    return res.send('success');
+    return res.status(200).type('text/plain').send('success');
   } catch (err) {
-    console.error('[Winpey Webhook] Error:', err);
-    return res.status(500).send('Internal Error');
+    console.error('[WatchPay Payout Webhook] Error:', err);
+    return res.status(500).type('text/plain').send('error');
   }
-};
-
-app.post('/api/payment/callback', handlePaymentCallback);
-app.get('/api/payment/callback', handlePaymentCallback);
-
-const handlePayoutCallback = async (req, res) => {
-  try {
-    const data = { ...req.query, ...req.body };
-    console.log('[Payout Webhook] Received payout callback payload:', JSON.stringify(data));
-
-    // Log payout callback details to file
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const logPath = path.join(__dirname, '../data/payout_callback_debug.jsonl');
-      const logEntry = JSON.stringify({
-        timestamp: new Date().toISOString(),
-        method: req.method,
-        headers: req.headers,
-        query: req.query,
-        body: req.body
-      }) + '\n';
-      fs.appendFileSync(logPath, logEntry, 'utf8');
-    } catch (logErr) {
-      console.error('Failed to log payout callback to file:', logErr);
-    }
-
-    const payoutId = data.merchant_order_id || data.mchOrderNo || data.merchantOrderNo;
-    const rawStatus = String(data.status || data.state || 'SUCCESS').toUpperCase();
-    const isFailed = ['FAIL', 'FAILED', 'REJECTED', 'CANCEL', 'CANCELED', '2'].includes(rawStatus);
-
-    if (isFailed && payoutId) {
-      console.warn(`[Payout Webhook] Payout ${payoutId} failed or was rejected by gateway!`);
-    }
-
-    return res.send('success');
-  } catch (err) {
-    console.error('[Payout Webhook] Error:', err);
-    return res.status(500).send('Internal Error');
-  }
-};
-
-app.post('/api/payment/payout-callback', handlePayoutCallback);
-app.get('/api/payment/payout-callback', handlePayoutCallback);
-
-// Winpey User Return Endpoint (after payment completes)
-app.get('/api/payment/return', async (req, res) => {
-  const { order_id, merchant_order_id } = req.query;
-  const targetId = order_id || merchant_order_id;
-  
-  if (targetId) {
-    await processAutoApproval(targetId, 'WINPEY_RETURN');
-  }
-
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Payment Successful - Airwallex</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; margin: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; box-sizing: border-box; }
-          .card { background: #ffffff; padding: 32px 24px; border-radius: 24px; box-shadow: 0 10px 40px rgba(0,0,0,0.08); text-align: center; max-width: 360px; width: 100%; border: 1px solid #e2e8f0; }
-          .icon-box { width: 72px; height: 72px; background: #dcfce7; color: #16a34a; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto; font-size: 36px; font-weight: bold; }
-          h2 { color: #0f172a; margin: 0 0 8px 0; font-size: 20px; font-weight: 800; }
-          p { color: #64748b; font-size: 13px; margin: 0 0 24px 0; line-height: 1.5; }
-          .btn { display: block; width: 100%; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: #ffffff; padding: 14px 0; border-radius: 14px; text-decoration: none; font-weight: 700; font-size: 14px; box-shadow: 0 4px 14px rgba(37,99,235,0.3); box-sizing: border-box; }
-        </style>
-      </head>
-      <body>
-        <div class="card">
-          <div class="icon-box">✓</div>
-          <h2>Payment Successful!</h2>
-          <p>Your deposit has been received and added to your wallet balance.</p>
-          <a href="/history" class="btn" id="goBtn">View Deposit History</a>
-        </div>
-        <script>
-          setTimeout(function() {
-            window.location.href = '/history';
-          }, 1200);
-        </script>
-      </body>
-    </html>
-  `);
 });
 
 // ─── AUTO PLAN GENERATOR ────────────────────────────────────────────────────

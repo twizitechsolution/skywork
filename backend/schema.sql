@@ -150,6 +150,11 @@ CREATE TABLE IF NOT EXISTS `settings` (
   `upi_ids` TEXT DEFAULT NULL,
   `winpey_api_key` VARCHAR(255) DEFAULT NULL,
   `winpey_api_secret` VARCHAR(255) DEFAULT NULL,
+  `watchpay_enabled` TINYINT(1) DEFAULT 0,
+  `watchpay_base_url` VARCHAR(255) DEFAULT 'https://watchpay.cc',
+  `watchpay_api_key` VARCHAR(255) DEFAULT NULL,
+  `watchpay_api_secret` VARCHAR(255) DEFAULT NULL,
+  `watchpay_payout_enabled` TINYINT(1) DEFAULT 0,
   `orders_repaired_v2` TINYINT(1) DEFAULT 1,
   `history_split_repaired` TINYINT(1) DEFAULT 1,
   `extra_json` JSON DEFAULT NULL

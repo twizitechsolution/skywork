@@ -297,13 +297,22 @@ function loadDb(force = false) {
         level2_commission: 5,
         level3_commission: 2,
         telegram_link: "https://t.me/SkyWork",
-        winpey_api_key: "488b923c-2b03-465e-b9df-55d018124e0c",
-        winpey_api_secret: "fc4a56a2439f47c19213c747ee5693c6"
+        proof_channel_link: "https://t.me/skyworkxcwdrl",
+        payment_mode: "manual",
+        upi_ids: "",
+        watchpay_enabled: false,
+        watchpay_base_url: "https://watchpay.cc",
+        watchpay_api_key: "",
+        watchpay_api_secret: "",
+        watchpay_payout_enabled: false
       };
       if (dbData.settings.telegram_link === undefined) dbData.settings.telegram_link = "https://t.me/SkyWork";
       if (dbData.settings.proof_channel_link === undefined) dbData.settings.proof_channel_link = "https://t.me/skyworkxcwdrl";
-      if (!dbData.settings.winpey_api_key) dbData.settings.winpey_api_key = "488b923c-2b03-465e-b9df-55d018124e0c";
-      if (!dbData.settings.winpey_api_secret) dbData.settings.winpey_api_secret = "fc4a56a2439f47c19213c747ee5693c6";
+      if (dbData.settings.watchpay_enabled === undefined) dbData.settings.watchpay_enabled = false;
+      if (!dbData.settings.watchpay_base_url) dbData.settings.watchpay_base_url = "https://watchpay.cc";
+      if (dbData.settings.watchpay_api_key === undefined) dbData.settings.watchpay_api_key = "";
+      if (dbData.settings.watchpay_api_secret === undefined) dbData.settings.watchpay_api_secret = "";
+      if (dbData.settings.watchpay_payout_enabled === undefined) dbData.settings.watchpay_payout_enabled = false;
 
       idTrackers.products = idTrackers.products || 0;
       idTrackers.price_ranges = idTrackers.price_ranges || 0;
@@ -941,7 +950,7 @@ const query = {
         }
       }
 
-      // 8. UPDATE settings SET level1_commission = ?, level2_commission = ?, level3_commission = ?
+      // 8. UPDATE settings SET ...
       else if (cleanSql.includes('UPDATE settings SET')) {
         dbData.settings = {
           ...dbData.settings,
@@ -949,11 +958,14 @@ const query = {
           level2_commission: Number(params[1]),
           level3_commission: Number(params[2]),
           telegram_link: params[3] !== undefined ? params[3] : (dbData.settings.telegram_link || "https://t.me/SkyWork"),
-          winpey_api_key: params[4] !== undefined ? params[4] : (dbData.settings.winpey_api_key || "488b923c-2b03-465e-b9df-55d018124e0c"),
-          winpey_api_secret: params[5] !== undefined ? params[5] : (dbData.settings.winpey_api_secret || "fc4a56a2439f47c19213c747ee5693c6"),
-          payment_mode: params[6] !== undefined ? params[6] : (dbData.settings.payment_mode || "gateway"),
-          upi_ids: params[7] !== undefined ? params[7] : (dbData.settings.upi_ids || ""),
-          proof_channel_link: params[8] !== undefined ? params[8] : (dbData.settings.proof_channel_link || "https://t.me/skyworkxcwdrl")
+          payment_mode: params[4] !== undefined ? params[4] : (dbData.settings.payment_mode || "manual"),
+          upi_ids: params[5] !== undefined ? params[5] : (dbData.settings.upi_ids || ""),
+          proof_channel_link: params[6] !== undefined ? params[6] : (dbData.settings.proof_channel_link || "https://t.me/skyworkxcwdrl"),
+          watchpay_enabled: params[7] !== undefined ? Boolean(params[7]) : Boolean(dbData.settings.watchpay_enabled),
+          watchpay_base_url: params[8] !== undefined ? String(params[8]).trim().replace(/\/+$/, '') : (dbData.settings.watchpay_base_url || "https://watchpay.cc"),
+          watchpay_api_key: params[9] !== undefined ? params[9] : (dbData.settings.watchpay_api_key || ""),
+          watchpay_api_secret: (params[10] !== undefined && String(params[10]).trim() !== '') ? String(params[10]).trim() : (dbData.settings.watchpay_api_secret || ""),
+          watchpay_payout_enabled: params[11] !== undefined ? Boolean(params[11]) : Boolean(dbData.settings.watchpay_payout_enabled)
         };
         changes = 1;
         saveDb();

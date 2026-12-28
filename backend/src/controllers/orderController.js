@@ -16,129 +16,17 @@ function generateOrderId(prefix) {
   return `${prefix}${timestamp}${randomPart}`;
 }
 
-const https = require('https');
 const crypto = require('crypto');
+const watchpayService = require('../services/watchpayService');
 
 // In-memory active quotes map to lock sellers for the 15-minute quote window
 const activeQuotes = new Map();
 exports.activeQuotes = activeQuotes;
 
-async function winpeyCreatePayment(orderId, amount, username, origin) {
-  const config = await query.get('SELECT * FROM settings LIMIT 1');
-  const apiKey = process.env.WINPEY_API_KEY || config?.winpey_api_key || "488b923c-2b03-465e-b9df-55d018124e0c";
-  const apiSecret = process.env.WINPEY_API_SECRET || config?.winpey_api_secret || "fc4a56a2439f47c19213c747ee5693c6";
-
-  return new Promise((resolve, reject) => {
-
-    // Setup public notify and redirect URLs for Winpey payment gateway
-    const publicBaseUrl = process.env.PUBLIC_URL || (origin && !origin.includes('localhost') ? origin : 'https://skywork.us.cc');
-    const notifyUrl = `${publicBaseUrl}/api/payment/callback`;
-    const redirectUrl = `${publicBaseUrl}/api/payment/return?order_id=${orderId}`;
-
-    const payload = {
-      merchant_order_id: orderId,
-      amount: Number(amount).toFixed(2),
-      user_name: username || 'Customer',
-      notify_url: notifyUrl,
-      redirect_url: redirectUrl,
-      currency: "INR",
-      ext: orderId
-    };
-
-    // Generate Signature
-    const signParams = {...payload};
-    const sortedKeys = Object.keys(signParams).sort();
-    const joined = sortedKeys.map(k => `${k}=${signParams[k]}`).join('&');
-    const stringToSign = `${joined}&key=${apiSecret}`;
-    const signature = crypto.createHash('sha256').update(stringToSign).digest('hex').toLowerCase();
-
-    payload.sign = signature;
-
-    const dataString = JSON.stringify(payload);
-
-    const options = {
-      hostname: 'winpey.us.cc',
-      port: 443,
-      path: '/api/v1/pay/create',
-      method: 'POST',
-      headers: {
-        'X-Api-Key': apiKey,
-        'X-Api-Secret': apiSecret,
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(dataString)
-      }
-    };
-
-    const req = https.request(options, (res) => {
-      let body = '';
-      res.on('data', (chunk) => body += chunk);
-      res.on('end', () => {
-        try {
-          const parsed = JSON.parse(body);
-          resolve(parsed);
-        } catch (e) {
-          reject(new Error(`Failed to parse response: ${body}`));
-        }
-      });
-    });
-
-    req.on('error', (e) => {
-      reject(e);
-    });
-
-    req.write(dataString);
-    req.end();
-  });
-}
-
-async function winpeyQueryPayment(orderId) {
-  const config = await query.get('SELECT * FROM settings LIMIT 1');
-  const apiKey = process.env.WINPEY_API_KEY || config?.winpey_api_key || "488b923c-2b03-465e-b9df-55d018124e0c";
-  const apiSecret = process.env.WINPEY_API_SECRET || config?.winpey_api_secret || "fc4a56a2439f47c19213c747ee5693c6";
-
-  return new Promise((resolve, reject) => {
-    const payload = {
-      merchant_order_id: orderId
-    };
-
-    // Generate Query Signature
-    const stringToSign = `merchant_order_id=${orderId}&key=${apiSecret}`;
-    const signature = crypto.createHash('sha256').update(stringToSign).digest('hex').toLowerCase();
-    payload.sign = signature;
-
-    const dataString = JSON.stringify(payload);
-
-    const options = {
-      hostname: 'winpey.us.cc',
-      port: 443,
-      path: '/api/v1/pay/query',
-      method: 'POST',
-      headers: {
-        'X-Api-Key': apiKey,
-        'X-Api-Secret': apiSecret,
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(dataString)
-      }
-    };
-
-    const req = https.request(options, (res) => {
-      let body = '';
-      res.on('data', (chunk) => body += chunk);
-      res.on('end', () => {
-        try {
-          const parsed = JSON.parse(body);
-          resolve(parsed);
-        } catch (e) {
-          reject(new Error(`Failed to parse query response: ${body}`));
-        }
-      });
-    });
-
-    req.on('error', (e) => reject(e));
-    req.write(dataString);
-    req.end();
-  });
-}
+// In-process atomic locks to prevent concurrent duplicate webhook/query crediting or refunding
+const processingOrders = new Set();
+const processingWithdrawals = new Set();
+exports.processingWithdrawals = processingWithdrawals;
 
 exports.getPaymentQuote = async (req, res) => {
   const userId = req.user.id;
@@ -819,131 +707,331 @@ exports.checkOrderStatus = async (req, res) => {
   }
 
   try {
-    const order = await query.get('SELECT * FROM orders WHERE order_id = ?', [orderId]);
+    loadDb();
+    const order = (dbData.orders || []).find(o => o.order_id === orderId || o.merchant_order_id === orderId);
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    if (order.status === 'Completed') {
-      return res.json({ success: true, status: 'Completed', message: 'Order already completed!' });
+    if (order.status === 'Completed' || order.status === 'SUCCESS' || order.status === 'PARTIAL') {
+      return res.json({ success: true, status: 'Completed', gatewayStatus: order.status === 'PARTIAL' ? 'PARTIAL' : 'SUCCESS', order, message: 'Order already completed!' });
+    }
+    if (order.status === 'FAILED' || order.status === 'Canceled') {
+      return res.json({ success: true, status: 'FAILED', gatewayStatus: 'FAILED', order, message: 'Order failed or expired.' });
     }
 
-    // Active query status directly from WinPay API
-    console.log(`[StatusCheck] Querying WinPay API for order ${orderId}...`);
-    try {
-      const queryResult = await winpeyQueryPayment(orderId);
-      console.log('[StatusCheck] WinPay query response:', JSON.stringify(queryResult));
-      
-      const resData = queryResult.data || queryResult.result || queryResult;
-      const rawStatus = String(resData.status || resData.payStatus || resData.orderStatus || resData.state || resData.code || '').toUpperCase();
-      
-      const isSuccess = ['SUCCESS', 'PAID', 'COMPLETED', '1', '200', '0000', 'TRUE'].includes(rawStatus);
-
-      if (isSuccess) {
-        await executeOrderApproval(order, resData.order_id || resData.pay_order_id || 'WINPEY_QUERY');
-        return res.json({ success: true, status: 'Completed', message: 'Order approved successfully!' });
+    if (order.gateway === 'watchpay') {
+      try {
+        const mId = order.merchant_order_id || order.order_id;
+        const queryResult = await watchpayService.queryDeposit(mId, 5000);
+        const rawStatus = String(queryResult.status || '').toUpperCase();
+        if (rawStatus === 'SUCCESS' || rawStatus === 'PARTIAL') {
+          await exports.completeWatchPayDeposit(order, queryResult);
+          return res.json({ success: true, status: 'Completed', gatewayStatus: rawStatus, order, message: 'Order approved successfully!' });
+        } else if (rawStatus === 'FAILED') {
+          await exports.failWatchPayDeposit(order, queryResult);
+          return res.json({ success: true, status: 'FAILED', gatewayStatus: 'FAILED', order, message: 'Payment failed.' });
+        }
+      } catch (apiErr) {
+        console.warn('[WatchPay StatusCheck] Query failed:', apiErr.message);
       }
-    } catch (apiErr) {
-      console.warn('[StatusCheck] WinPay query failed, checking by latest fallback:', apiErr.message);
     }
 
-    return res.json({ success: true, status: order.status, message: 'Order is still processing.' });
+    return res.json({ success: true, status: order.status, gatewayStatus: 'PENDING', order, message: 'Order is still processing.' });
   } catch (err) {
     console.error('[StatusCheck] Error:', err);
     return res.status(500).json({ error: 'Internal Server Error' });
   }
 };
 
-exports.winpeyCreatePayout = async (payoutId, amount, bank, phone) => {
-  const apiKey = "488b923c-2b03-465e-b9df-55d018124e0c";
-  const apiSecret = "fc4a56a2439f47c19213c747ee5693c6";
+exports.createWatchPayDeposit = async (req, res) => {
+  const userId = req.user.id;
+  const { amount, assetType = 'INR' } = req.body;
+  const amtNum = Number(amount);
 
-  return new Promise((resolve, reject) => {
-    let holderName = String(bank.account_holder).trim();
-    // Auto-correct spelling typo for Ratanjali Biswal to match successful historical transfers
-    if (holderName.toLowerCase().replace(/\s+/g, '') === 'ratanjalibiswal' || holderName.toLowerCase().replace(/\s+/g, '') === 'ritanjlibiswal') {
-      holderName = 'ritanjali biswal';
+  if (!amtNum || isNaN(amtNum) || amtNum <= 0) {
+    return res.status(400).json({ error: 'Please enter a valid deposit amount' });
+  }
+  if (assetType !== 'INR') {
+    return res.status(400).json({ error: 'WatchPay supports INR deposits only' });
+  }
+
+  try {
+    const cfg = await watchpayService.getWatchPayConfig();
+    if (!cfg.enabled || !cfg.apiKey || !cfg.apiSecret) {
+      return res.status(400).json({ error: 'WatchPay gateway is not enabled or configured in Admin Settings.' });
     }
 
-    // 1. Build initial parameters dictionary based on API specifications
-    const rawParams = {
-      merchant_order_id: String(payoutId),
-      amount: Number(amount),
-      account_name: holderName,
-      account_number: String(bank.account_number).trim(),
-      ifsc_code: String(bank.ifsc_code).trim(),
-      notify_url: 'https://skywork.us.cc/api/payment/payout-callback',
-      currency: 'INR',
-      ext: 'payment'
-    };
+    loadDb();
+    const user = (dbData.users || []).find(u => u.id == userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
 
-    // 2. Filter out None, empty strings, and case-insensitive 'none' or 'null' text
-    const validParams = {};
-    for (const [k, v] of Object.entries(rawParams)) {
-      if (v === null || v === undefined) continue;
-      
-      let vStr = String(v).trim();
-      if (vStr === '' || vStr.toLowerCase() === 'none' || vStr.toLowerCase() === 'null') {
-        continue;
-      }
-      
-      if (typeof v === 'boolean') {
-        vStr = v ? 'true' : 'false';
-      }
-      
-      validParams[k] = vStr;
-    }
+    const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const merchantOrderId = `DEP_${Date.now()}_${randHex}`;
+    const expectedIncome = (amtNum * 0.10) + 8.0;
+    const quota = amtNum + expectedIncome;
+    const timerExpiry = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
-    // 3. Sort keys alphabetically (ASCII ascending)
-    const sortedKeys = Object.keys(validParams).sort();
-    
-    // 4. Join key=value separated by &
-    const joined = sortedKeys.map(k => `${k}=${validParams[k]}`).join('&');
-    
-    // 5. Append secret key at the end of the query string
-    const stringToSign = `${joined}&key=${apiSecret}`;
-    
-    // 6. Compute SHA256 hash in lowercase hex
-    const signature = crypto.createHash('sha256').update(stringToSign).digest('hex').toLowerCase();
-    
-    // 7. Assemble final payload, keeping amount as numeric
-    const payload = {
-      ...validParams,
-      sign: signature
-    };
-    payload.amount = Number(payload.amount); // Ensure amount remains numeric type in JSON body
+    const origin = req.headers.origin || (req.headers.host ? `${req.protocol}://${req.headers.host}` : '');
+    const publicBaseUrl = process.env.PUBLIC_URL || (origin && !origin.includes('localhost') ? origin : (process.env.APP_URL || 'https://skywork.us.cc'));
+    const notifyUrl = `${publicBaseUrl.replace(/\/+$/, '')}/api/webhooks/watchpay/deposit`;
+    const redirectUrl = `${publicBaseUrl.replace(/\/+$/, '')}/deposit/return?order=${merchantOrderId}`;
 
-    const dataString = JSON.stringify(payload);
-
-    const options = {
-      hostname: 'winpey.us.cc',
-      port: 443,
-      path: '/api/v1/payout/create',
-      method: 'POST',
-      headers: {
-        'X-Api-Key': apiKey,
-        'X-Api-Secret': apiSecret,
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(dataString)
-      }
-    };
-
-    const req = https.request(options, (res) => {
-      let body = '';
-      res.on('data', (chunk) => body += chunk);
-      res.on('end', () => {
-        try {
-          const parsed = JSON.parse(body);
-          resolve(parsed);
-        } catch (e) {
-          reject(new Error(`Failed to parse payout response: ${body}`));
-        }
-      });
+    const wpRes = await watchpayService.createDeposit({
+      merchant_order_id: merchantOrderId,
+      amount: amtNum,
+      user_name: user.username || user.uid || `User_${userId}`,
+      notify_url: notifyUrl,
+      redirect_url: redirectUrl,
+      ext: String(userId)
     });
 
-    req.on('error', (e) => reject(e));
-    req.write(dataString);
-    req.end();
-  });
+    const platformOrderId = wpRes.order_id || '';
+    const payUrl = wpRes.pay_url || '';
+
+    // Best-effort extraction of UPI / QR for custom in-app payment UI
+    let upiId = wpRes.upi_id || wpRes.upi || wpRes.vpa || null;
+    let upiIntent = wpRes.upi_intent || wpRes.upi_url || wpRes.qr_string || null;
+    if ((!upiId || !upiIntent) && payUrl) {
+      const extracted = await watchpayService.tryExtractUpiFromPayUrl(payUrl);
+      if (extracted) {
+        if (!upiIntent && extracted.upi_intent) upiIntent = extracted.upi_intent;
+        if (!upiId && extracted.upi_id) upiId = extracted.upi_id;
+      }
+    }
+
+    await query.run(`
+      INSERT INTO orders (order_id, user_id, asset_type, amount, expected_income, quota, status, utr)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `, [merchantOrderId, userId, 'INR', amtNum, expectedIncome, quota, 'PENDING', '']);
+
+    loadDb();
+    const savedOrder = (dbData.orders || []).find(o => o.order_id === merchantOrderId);
+    if (savedOrder) {
+      savedOrder.merchant_order_id = merchantOrderId;
+      savedOrder.platform_order_id = platformOrderId;
+      savedOrder.gateway = 'watchpay';
+      savedOrder.gateway_order_no = wpRes.gateway_order_no || '';
+      savedOrder.actual_amount = 0;
+      savedOrder.currency = 'INR';
+      savedOrder.pay_url = payUrl;
+      savedOrder.timer_expiry = timerExpiry;
+      savedOrder.receiver_id = 1;
+      savedOrder.receiver_details = {
+        upi_id: upiId || '',
+        upi_intent: upiIntent || '',
+        pay_url: payUrl,
+        receiver_name: 'WatchPay Merchant'
+      };
+      saveDb();
+    }
+
+    return res.status(201).json({
+      success: true,
+      order: {
+        order_id: merchantOrderId,
+        merchant_order_id: merchantOrderId,
+        platform_order_id: platformOrderId,
+        gateway: 'watchpay',
+        amount: amtNum,
+        expected_income: expectedIncome,
+        quota,
+        status: 'PENDING',
+        pay_url: payUrl,
+        upi_id: upiId || '',
+        upi_intent: upiIntent || '',
+        qr_code: wpRes.qr_code || '',
+        timer_expiry: timerExpiry
+      }
+    });
+  } catch (err) {
+    console.error('[WatchPay CreateDeposit] Error:', err.message);
+    return res.status(400).json({ error: err.message || 'Failed to create WatchPay deposit order' });
+  }
 };
+
+exports.bindWatchPayUtr = async (req, res) => {
+  const userId = req.user.id;
+  const { merchant_order_id, orderId, utr } = req.body;
+  const targetId = merchant_order_id || orderId;
+  const cleanUtr = String(utr || '').trim();
+
+  if (!targetId) return res.status(400).json({ error: 'Order ID is required' });
+  if (!cleanUtr || cleanUtr.length < 8) return res.status(400).json({ error: 'Please enter a valid 12-digit UTR number' });
+
+  try {
+    loadDb();
+    const order = (dbData.orders || []).find(o => (o.merchant_order_id === targetId || o.order_id === targetId) && o.user_id == userId);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    if (order.status === 'Completed' || order.status === 'SUCCESS') {
+      return res.json({ success: true, status: 'Completed', message: 'Order already completed!' });
+    }
+
+    order.utr = cleanUtr;
+    saveDb();
+
+    let bindRes = null;
+    try {
+      bindRes = await watchpayService.bindUtr(order.merchant_order_id || order.order_id, cleanUtr);
+    } catch (bindErr) {
+      console.warn('[WatchPay BindUTR] Upstream bind warning:', bindErr.message);
+    }
+
+    // Immediately query WatchPay status
+    try {
+      const qRes = await watchpayService.queryDeposit(order.merchant_order_id || order.order_id, 5000);
+      const st = String(qRes.status || '').toUpperCase();
+      if (st === 'SUCCESS' || st === 'PARTIAL') {
+        await exports.completeWatchPayDeposit(order, { ...qRes, utr: qRes.utr || cleanUtr });
+        return res.json({ success: true, status: 'Completed', message: 'Payment verified and wallet credited!', bindRes });
+      } else if (st === 'FAILED') {
+        await exports.failWatchPayDeposit(order, qRes);
+        return res.status(400).json({ success: false, status: 'FAILED', error: 'Payment was rejected/failed by gateway.' });
+      }
+    } catch (qErr) {
+      console.warn('[WatchPay BindUTR] Status query pending:', qErr.message);
+    }
+
+    return res.json({ success: true, status: 'PENDING', message: 'UTR submitted! Verifying payment with gateway...', bindRes });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to bind UTR' });
+  }
+};
+
+exports.getWatchPayStatus = async (req, res) => {
+  const targetId = req.query.order || req.query.merchant_order_id;
+  if (!targetId) return res.status(400).json({ error: 'Missing order parameter' });
+
+  try {
+    loadDb();
+    const order = (dbData.orders || []).find(o => o.merchant_order_id === targetId || o.order_id === targetId);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    if (order.status === 'Completed' || order.status === 'SUCCESS' || order.status === 'PARTIAL') {
+      return res.json({
+        success: true,
+        status: order.status === 'PARTIAL' ? 'PARTIAL' : 'SUCCESS',
+        order_id: order.order_id,
+        merchant_order_id: order.merchant_order_id || order.order_id,
+        platform_order_id: order.platform_order_id || '',
+        amount: order.amount,
+        actual_amount: order.actual_amount || order.amount,
+        utr: order.utr || '',
+        completed_at: order.completed_at || null
+      });
+    }
+    if (order.status === 'FAILED' || order.status === 'Canceled') {
+      return res.json({
+        success: true,
+        status: 'FAILED',
+        order_id: order.order_id,
+        merchant_order_id: order.merchant_order_id || order.order_id,
+        amount: order.amount,
+        utr: order.utr || ''
+      });
+    }
+
+    // Perform one server-side query (5s timeout) if still PENDING
+    try {
+      const qRes = await watchpayService.queryDeposit(order.merchant_order_id || order.order_id, 5000);
+      const st = String(qRes.status || '').toUpperCase();
+      if (st === 'SUCCESS' || st === 'PARTIAL') {
+        await exports.completeWatchPayDeposit(order, qRes);
+        return res.json({
+          success: true,
+          status: st,
+          order_id: order.order_id,
+          merchant_order_id: order.merchant_order_id || order.order_id,
+          platform_order_id: qRes.platform_order_id || order.platform_order_id || '',
+          amount: order.amount,
+          actual_amount: Number(qRes.actual_amount) > 0 ? Number(qRes.actual_amount) : order.amount,
+          utr: qRes.utr || order.utr || '',
+          completed_at: qRes.completed_at || new Date().toISOString()
+        });
+      } else if (st === 'FAILED') {
+        await exports.failWatchPayDeposit(order, qRes);
+        return res.json({
+          success: true,
+          status: 'FAILED',
+          order_id: order.order_id,
+          merchant_order_id: order.merchant_order_id || order.order_id,
+          amount: order.amount
+        });
+      }
+    } catch (qErr) {
+      console.warn('[WatchPay Return Query] Still pending:', qErr.message);
+    }
+
+    return res.json({
+      success: true,
+      status: 'PENDING',
+      order_id: order.order_id,
+      merchant_order_id: order.merchant_order_id || order.order_id,
+      platform_order_id: order.platform_order_id || '',
+      amount: order.amount
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.completeWatchPayDeposit = async (order, data = {}) => {
+  const key = order.merchant_order_id || order.order_id;
+  if (processingOrders.has(key)) return false;
+  processingOrders.add(key);
+
+  try {
+    loadDb();
+    const dbOrder = (dbData.orders || []).find(o => o.order_id === order.order_id || o.merchant_order_id === key);
+    if (!dbOrder) return false;
+
+    if (['Completed', 'SUCCESS', 'PARTIAL', 'FAILED', 'Canceled'].includes(dbOrder.status)) {
+      return false;
+    }
+
+    const actualAmt = Number(data.actual_amount) > 0 ? Number(data.actual_amount) : Number(dbOrder.amount);
+    if (String(data.status || '').toUpperCase() === 'PARTIAL' && actualAmt !== Number(dbOrder.amount) && Number(dbOrder.amount) > 0) {
+      const ratio = actualAmt / Number(dbOrder.amount);
+      dbOrder.expected_income = Number((Number(dbOrder.expected_income || 0) * ratio).toFixed(2));
+      dbOrder.quota = Number((actualAmt + dbOrder.expected_income).toFixed(2));
+    }
+
+    dbOrder.actual_amount = actualAmt;
+    dbOrder.platform_order_id = data.platform_order_id || data.order_id || dbOrder.platform_order_id || '';
+    dbOrder.raw_callback = data;
+    dbOrder.completed_at = data.completed_at || new Date().toISOString();
+    if (data.utr) dbOrder.utr = String(data.utr).trim();
+    saveDb();
+
+    await executeOrderApproval(dbOrder, data.utr || data.platform_order_id || dbOrder.utr || 'WATCHPAY');
+    return true;
+  } finally {
+    processingOrders.delete(key);
+  }
+};
+
+exports.failWatchPayDeposit = async (order, data = {}) => {
+  const key = order.merchant_order_id || order.order_id;
+  if (processingOrders.has(key)) return false;
+  processingOrders.add(key);
+
+  try {
+    loadDb();
+    const dbOrder = (dbData.orders || []).find(o => o.order_id === order.order_id || o.merchant_order_id === key);
+    if (!dbOrder || ['Completed', 'SUCCESS', 'PARTIAL', 'FAILED', 'Canceled'].includes(dbOrder.status)) {
+      return false;
+    }
+    dbOrder.status = 'FAILED';
+    dbOrder.raw_callback = data;
+    dbOrder.completed_at = data.completed_at || new Date().toISOString();
+    saveDb();
+    return true;
+  } finally {
+    processingOrders.delete(key);
+  }
+};
+
+exports.executeOrderApproval = executeOrderApproval;
+exports.watchpayService = watchpayService;
 
