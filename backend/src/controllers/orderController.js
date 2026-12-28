@@ -799,8 +799,16 @@ exports.createWatchPayDeposit = async (req, res) => {
       hasUpiId: Boolean(upiId),
       hasUpiIntent: Boolean(upiIntent),
       hasRemark: Boolean(remark),
-      upstreamOrigin: details.upstreamOrigin
+      upstreamOrigin: details.upstreamOrigin,
+      busyMessage: details.busyMessage || ''
     });
+
+    // If gateway upstream returned "Busy payments" with no UPI ID / QR, fail cleanly instead of showing an empty checkout
+    if (!upiId && !upiIntent && !details.qrImage && details.busyMessage) {
+      return res.status(503).json({
+        error: 'Payment channel is temporarily busy for this amount. Please try again in a few seconds or choose another plan.'
+      });
+    }
 
     const metaJson = JSON.stringify({
       upstream_origin: details.upstreamOrigin || '',

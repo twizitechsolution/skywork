@@ -179,55 +179,79 @@ async function fetchToWalletOrderDetails(embedUrl, timeoutMs = 6000) {
   if (!orderNo) return null;
   const origin = parsed.origin;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const resp = await fetch(`${origin}/prod-api/api/wallet/getOrder`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json;charset=UTF-8',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({ orderNo }),
-      signal: controller.signal
-    });
-    const json = await resp.json().catch(() => null);
-    const d = (json && json.data) || json || null;
-    if (!d) return null;
+  let lastMessage = '';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await fetch(`${origin}/prod-api/api/wallet/getOrder`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json;charset=UTF-8',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({ orderNo }),
+        signal: controller.signal
+      });
+      const json = await resp.json().catch(() => null);
+      const d = json && json.data;
+      if (json && Number(json.code) === 200 && d) {
+        const links = {};
+        if (Array.isArray(d.payUpiLinkList)) {
+          for (const item of d.payUpiLinkList) {
+            const name = String(item.appName || item.name || item.type || '').toLowerCase();
+            const url = item.payUrl || item.url || item.link || '';
+            if (!url) continue;
+            if (name.includes('paytm')) links.paytm = url;
+            else if (name.includes('phone')) links.phonepe = url;
+            else if (name.includes('gpay') || name.includes('google') || name.includes('tez')) links.gpay = url;
+            else if (!links.upi) links.upi = url;
+          }
+        }
 
-    const links = {};
-    if (Array.isArray(d.payUpiLinkList)) {
-      for (const item of d.payUpiLinkList) {
-        const name = String(item.appName || item.name || item.type || '').toLowerCase();
-        const url = item.payUrl || item.url || item.link || '';
-        if (!url) continue;
-        if (name.includes('paytm')) links.paytm = url;
-        else if (name.includes('phone')) links.phonepe = url;
-        else if (name.includes('gpay') || name.includes('google') || name.includes('tez')) links.gpay = url;
-        else if (!links.upi) links.upi = url;
+        const countDown = d.countDown !== undefined && d.countDown !== null ? Number(d.countDown) : NaN;
+        if (d.upi || d.payUrl || Object.keys(links).length > 0 || attempt === 3) {
+          return {
+            orderNo: d.orderNo || orderNo,
+            upstreamOrigin: origin,
+            upiId: d.upi || '',
+            remark: d.remark || d.orderNo || orderNo,
+            payAmount: Number(d.payAmount || d.amount || 0),
+            upiLink: d.payUrl || links.upi || '',
+            paytmLink: links.paytm || '',
+            phonepeLink: links.phonepe || '',
+            gpayLink: links.gpay || '',
+            expiresAtMs: Number.isFinite(countDown) && countDown >= 0 ? Date.now() + countDown * 1000 : null,
+            upstreamStatus: Number(d.status || 1)
+          };
+        }
+      } else {
+        lastMessage = (json && json.message) || 'Payment channel temporarily busy';
+        console.warn(`[WatchPay] getOrder attempt ${attempt}/3 for ${orderNo}: ${lastMessage}`);
       }
+    } catch (err) {
+      lastMessage = err.message;
+      console.warn(`[WatchPay] fetchToWalletOrderDetails attempt ${attempt}/3 error:`, err.message);
+    } finally {
+      clearTimeout(timer);
     }
-
-    const countDown = d.countDown !== undefined && d.countDown !== null ? Number(d.countDown) : NaN;
-    return {
-      orderNo: d.orderNo || orderNo,
-      upstreamOrigin: origin,
-      upiId: d.upi || '',
-      remark: d.remark || d.orderNo || orderNo,
-      payAmount: Number(d.payAmount || d.amount || 0),
-      upiLink: d.payUrl || links.upi || '',
-      paytmLink: links.paytm || '',
-      phonepeLink: links.phonepe || '',
-      gpayLink: links.gpay || '',
-      expiresAtMs: Number.isFinite(countDown) && countDown >= 0 ? Date.now() + countDown * 1000 : null,
-      upstreamStatus: Number(d.status || 1)
-    };
-  } catch (err) {
-    console.warn('[WatchPay] fetchToWalletOrderDetails error:', err.message);
-    return null;
-  } finally {
-    clearTimeout(timer);
+    if (attempt < 3) await new Promise((r) => setTimeout(r, 700));
   }
+
+  return {
+    orderNo,
+    upstreamOrigin: origin,
+    upiId: '',
+    remark: orderNo,
+    payAmount: 0,
+    upiLink: '',
+    paytmLink: '',
+    phonepeLink: '',
+    gpayLink: '',
+    expiresAtMs: null,
+    upstreamStatus: 0,
+    busyMessage: lastMessage || 'Payment channel temporarily busy'
+  };
 }
 
 /**
@@ -272,6 +296,7 @@ async function extractWatchPayPaymentDetails(wpRes = {}) {
   let orderNo = '';
   let upstreamOrigin = '';
   let expiresAtMs = null;
+  let busyMessage = '';
   const payUrl = src.pay_url || wpRes.pay_url || '';
 
   if (upiLink && !upiId) {
@@ -300,6 +325,7 @@ async function extractWatchPayPaymentDetails(wpRes = {}) {
           if (liveData.orderNo) orderNo = liveData.orderNo;
           if (liveData.upstreamOrigin) upstreamOrigin = liveData.upstreamOrigin;
           if (liveData.expiresAtMs) expiresAtMs = liveData.expiresAtMs;
+          if (liveData.busyMessage) busyMessage = liveData.busyMessage;
         }
       }
     } catch (err) {
@@ -319,7 +345,8 @@ async function extractWatchPayPaymentDetails(wpRes = {}) {
     phonepeLink: phonepeLink || '',
     gpayLink: gpayLink || '',
     qrImage: qrImage || '',
-    expiresAtMs
+    expiresAtMs,
+    busyMessage
   };
 }
 

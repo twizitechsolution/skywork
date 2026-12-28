@@ -14167,14 +14167,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798492000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798493000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798492000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798493000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14554,7 +14554,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798492000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798493000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -15914,8 +15914,8 @@ var Lo = _o(`LocalNotifications`, {
                   style: { padding: `18px 14px`, borderRadius: `12px`, background: `#eff6ff`, border: `1px solid #bfdbfe`, textAlign: `center`, width: `100%`, boxSizing: `border-box` },
                   children: [
                     (0, G.jsx)(`i`, { className: `fas fa-clock`, style: { fontSize: `22px`, color: `#2563eb`, marginBottom: `6px` } }),
-                    (0, G.jsx)(`div`, { style: { fontSize: `13px`, fontWeight: 700, color: `#0f172a` }, children: `Awaiting Raw UPI Details from Gateway` }),
-                    (0, G.jsx)(`div`, { style: { fontSize: `11px`, color: `#475569`, marginTop: `4px`, lineHeight: 1.5 }, children: `WatchPay returned only a hosted checkout URL (no raw UPI ID / upi:// link). Enable direct UPI response on WatchPay API to display the live QR here.` })
+                    (0, G.jsx)(`div`, { style: { fontSize: `13px`, fontWeight: 700, color: `#0f172a` }, children: `Payment Channel Temporarily Busy` }),
+                    (0, G.jsx)(`div`, { style: { fontSize: `11px`, color: `#475569`, marginTop: `4px`, lineHeight: 1.5 }, children: `No UPI ID is available for this amount right now. Please cancel and retry in a few seconds or choose another plan.` })
                   ]
                 }),
                 P.upi_id && (0, G.jsxs)(`div`, {
@@ -16002,7 +16002,7 @@ var Lo = _o(`LocalNotifications`, {
                 }
               },
               style: { padding: `13px`, borderRadius: `12px`, border: `none`, background: (wpUtr || ``).length >= 8 ? `linear-gradient(135deg, #2563eb, #0ea5e9)` : `#cbd5e1`, color: `#fff`, fontWeight: 700, fontSize: `14px`, cursor: `pointer` },
-              children: wpBusy ? `Verifying...` : `Submit (UTR required)`
+              children: wpBusy ? `Verifying...` : `Submit`
             })
           ]
         })
