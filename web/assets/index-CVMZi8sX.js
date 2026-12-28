@@ -14167,14 +14167,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798486000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798487000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798486000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798487000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14554,7 +14554,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798486000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798487000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -15840,7 +15840,7 @@ var Lo = _o(`LocalNotifications`, {
           style: { padding: `14px`, flex: 1, display: `flex`, flexDirection: `column`, gap: `14px` },
           children: [
             (0, G.jsxs)(`div`, {
-              style: { background: `linear-gradient(135deg, #f97316 0%, #ea580c 100%)`, borderRadius: `16px`, padding: `16px 18px`, color: `#fff`, display: `flex`, justifyContent: `space-between`, alignItems: `center`, boxShadow: `0 8px 20px rgba(234,88,12,0.28)` },
+              style: { background: `linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)`, borderRadius: `16px`, padding: `16px 18px`, color: `#fff`, display: `flex`, justifyContent: `space-between`, alignItems: `center`, boxShadow: `0 8px 20px rgba(37,99,235,0.28)` },
               children: [
                 (0, G.jsxs)(`div`, {
                   children: [
@@ -15863,7 +15863,7 @@ var Lo = _o(`LocalNotifications`, {
             }),
             (0, G.jsxs)(`div`, {
               children: [
-                (0, G.jsxs)(`div`, { style: { fontSize: `14px`, fontWeight: 700, color: `#1e293b`, marginBottom: `10px`, display: `flex`, alignItems: `center`, gap: `8px` }, children: [(0, G.jsx)(`i`, { className: `fas fa-wallet`, style: { color: `#ea580c` } }), `Choose a payment method`] }),
+                (0, G.jsxs)(`div`, { style: { fontSize: `14px`, fontWeight: 700, color: `#1e293b`, marginBottom: `10px`, display: `flex`, alignItems: `center`, gap: `8px` }, children: [(0, G.jsx)(`i`, { className: `fas fa-wallet`, style: { color: `#0ea5e9` } }), `Choose a payment method`] }),
                 (0, G.jsxs)(`div`, {
                   style: { display: `grid`, gridTemplateColumns: `1fr 1fr`, gap: `10px` },
                   children: [
@@ -15899,29 +15899,42 @@ var Lo = _o(`LocalNotifications`, {
             wpFrame && P.pay_url ? (0, G.jsxs)(`div`, {
               style: { background: `#fff`, borderRadius: `16px`, overflow: `hidden`, border: `1px solid #e2e8f0`, height: `420px`, display: `flex`, flexDirection: `column` },
               children: [
-                (0, G.jsxs)(`div`, { style: { padding: `8px 12px`, background: `#f1f5f9`, display: `flex`, justifyContent: `space-between`, alignItems: `center`, fontSize: `12px`, fontWeight: 600 }, children: [`In-App Gateway Checkout`, (0, G.jsx)(`button`, { type: `button`, onClick: () => swpFrame(!1), style: { color: `#ea580c`, fontWeight: 700 }, children: `Show QR` })] }),
+                (0, G.jsxs)(`div`, { style: { padding: `8px 12px`, background: `#f1f5f9`, display: `flex`, justifyContent: `space-between`, alignItems: `center`, fontSize: `12px`, fontWeight: 600 }, children: [`In-App Gateway Checkout`, (0, G.jsx)(`button`, { type: `button`, onClick: () => swpFrame(!1), style: { color: `#0ea5e9`, fontWeight: 700 }, children: `Show QR` })] }),
                 (0, G.jsx)(`iframe`, { src: P.pay_url, title: `WatchPay Checkout`, style: { width: `100%`, flex: 1, border: `none` } })
               ]
             }) : (0, G.jsxs)(`div`, {
               style: { background: `#fff`, borderRadius: `18px`, padding: `18px`, display: `flex`, flexDirection: `column`, alignItems: `center`, boxShadow: `0 2px 10px rgba(15,23,42,0.04)`, border: `1px solid #eef0f4` },
               children: [
-                (0, G.jsxs)(`div`, {
+                (P.qr_code || P.upi_intent || P.upi_id) ? (0, G.jsxs)(`div`, {
                   style: { position: `relative`, padding: `10px` },
                   children: [
-                    (0, G.jsx)(`div`, { style: { position: `absolute`, top: 0, left: 0, width: `22px`, height: `22px`, borderTop: `3px solid #ea580c`, borderLeft: `3px solid #ea580c`, borderTopLeftRadius: `8px` } }),
-                    (0, G.jsx)(`div`, { style: { position: `absolute`, top: 0, right: 0, width: `22px`, height: `22px`, borderTop: `3px solid #ea580c`, borderRight: `3px solid #ea580c`, borderTopRightRadius: `8px` } }),
-                    (0, G.jsx)(`div`, { style: { position: `absolute`, bottom: 0, left: 0, width: `22px`, height: `22px`, borderBottom: `3px solid #ea580c`, borderLeft: `3px solid #ea580c`, borderBottomLeftRadius: `8px` } }),
-                    (0, G.jsx)(`div`, { style: { position: `absolute`, bottom: 0, right: 0, width: `22px`, height: `22px`, borderBottom: `3px solid #ea580c`, borderRight: `3px solid #ea580c`, borderBottomRightRadius: `8px` } }),
+                    (0, G.jsx)(`div`, { style: { position: `absolute`, top: 0, left: 0, width: `22px`, height: `22px`, borderTop: `3px solid #0ea5e9`, borderLeft: `3px solid #0ea5e9`, borderTopLeftRadius: `8px` } }),
+                    (0, G.jsx)(`div`, { style: { position: `absolute`, top: 0, right: 0, width: `22px`, height: `22px`, borderTop: `3px solid #0ea5e9`, borderRight: `3px solid #0ea5e9`, borderTopRightRadius: `8px` } }),
+                    (0, G.jsx)(`div`, { style: { position: `absolute`, bottom: 0, left: 0, width: `22px`, height: `22px`, borderBottom: `3px solid #0ea5e9`, borderLeft: `3px solid #0ea5e9`, borderBottomLeftRadius: `8px` } }),
+                    (0, G.jsx)(`div`, { style: { position: `absolute`, bottom: 0, right: 0, width: `22px`, height: `22px`, borderBottom: `3px solid #0ea5e9`, borderRight: `3px solid #0ea5e9`, borderBottomRightRadius: `8px` } }),
                     (0, G.jsx)(`img`, {
-                      src: P.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=190x190&data=${encodeURIComponent(P.upi_intent || (P.upi_id ? `upi://pay?pa=${P.upi_id}&pn=Merchant&am=${P.amount}&cu=INR` : (P.pay_url || P.order_id)))}`,
+                      src: P.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=190x190&data=${encodeURIComponent(P.upi_intent || `upi://pay?pa=${P.upi_id}&pn=Merchant&am=${P.amount}&cu=INR&tn=${encodeURIComponent(P.remark || P.order_id)}`)}`,
                       alt: `UPI QR Code`,
                       style: { width: `180px`, height: `180px`, objectFit: `contain` }
+                    })
+                  ]
+                }) : (0, G.jsxs)(`div`, {
+                  style: { padding: `20px 16px`, borderRadius: `14px`, background: `linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%)`, border: `1px solid #bfdbfe`, textAlign: `center`, width: `100%`, boxSizing: `border-box` },
+                  children: [
+                    (0, G.jsx)(`div`, { style: { width: `48px`, height: `48px`, borderRadius: `14px`, background: `linear-gradient(135deg, #2563eb, #0ea5e9)`, color: `#fff`, display: `flex`, alignItems: `center`, justifyContent: `center`, margin: `0 auto 10px`, fontSize: `20px` }, children: (0, G.jsx)(`i`, { className: `fas fa-shield-alt` }) }),
+                    (0, G.jsx)(`div`, { style: { fontSize: `14px`, fontWeight: 700, color: `#0f172a` }, children: `Secure UPI Checkout Ready` }),
+                    (0, G.jsx)(`div`, { style: { fontSize: `11px`, color: `#475569`, marginTop: `4px`, lineHeight: 1.5 }, children: `Tap below to view the gateway UPI QR & ID inside SkyWork, then submit your 12-digit UTR below.` }),
+                    P.pay_url && (0, G.jsx)(`button`, {
+                      type: `button`,
+                      onClick: () => swpFrame(!0),
+                      style: { marginTop: `12px`, padding: `10px 18px`, borderRadius: `10px`, border: `none`, background: `linear-gradient(135deg, #2563eb, #0ea5e9)`, color: `#fff`, fontWeight: 700, fontSize: `13px`, cursor: `pointer`, boxShadow: `0 4px 12px rgba(37,99,235,0.25)` },
+                      children: `Open In-App Payment QR`
                     })
                   ]
                 }),
                 P.upi_id && (0, G.jsxs)(`div`, {
                   onClick: () => { navigator.clipboard?.writeText(P.upi_id); r(`UPI ID copied!`); },
-                  style: { marginTop: `8px`, background: `#fff7ed`, border: `1px solid #fed7aa`, borderRadius: `8px`, padding: `6px 12px`, fontSize: `12px`, fontWeight: 700, color: `#c2410c`, cursor: `pointer`, display: `flex`, alignItems: `center`, gap: `6px` },
+                  style: { marginTop: `8px`, background: `#eff6ff`, border: `1px solid #bfdbfe`, borderRadius: `8px`, padding: `6px 12px`, fontSize: `12px`, fontWeight: 700, color: `#1d4ed8`, cursor: `pointer`, display: `flex`, alignItems: `center`, gap: `6px` },
                   children: [P.upi_id, (0, G.jsx)(`i`, { className: `far fa-copy` })]
                 }),
                 (0, G.jsxs)(`div`, { style: { marginTop: `10px`, fontSize: `12px`, color: `#475569`, textAlign: `center`, lineHeight: 1.6 }, children: [
@@ -15931,7 +15944,7 @@ var Lo = _o(`LocalNotifications`, {
                 P.pay_url && (0, G.jsx)(`button`, {
                   type: `button`,
                   onClick: () => swpFrame(!0),
-                  style: { marginTop: `8px`, fontSize: `11px`, color: `#ea580c`, fontWeight: 700, textDecoration: `underline`, background: `none`, border: `none`, cursor: `pointer` },
+                  style: { marginTop: `8px`, fontSize: `11px`, color: `#0ea5e9`, fontWeight: 700, textDecoration: `underline`, background: `none`, border: `none`, cursor: `pointer` },
                   children: `Open In-App Gateway View`
                 })
               ]
@@ -15977,7 +15990,7 @@ var Lo = _o(`LocalNotifications`, {
                   swpBusy(!1);
                 }
               },
-              style: { padding: `13px`, borderRadius: `12px`, border: `none`, background: (wpUtr || ``).length >= 8 ? `linear-gradient(135deg, #f97316, #ea580c)` : `#cbd5e1`, color: `#fff`, fontWeight: 700, fontSize: `14px`, cursor: `pointer` },
+              style: { padding: `13px`, borderRadius: `12px`, border: `none`, background: (wpUtr || ``).length >= 8 ? `linear-gradient(135deg, #2563eb, #0ea5e9)` : `#cbd5e1`, color: `#fff`, fontWeight: 700, fontSize: `14px`, cursor: `pointer` },
               children: wpBusy ? `Verifying...` : `Submit (UTR required)`
             })
           ]
