@@ -277,7 +277,7 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
           (0,G.jsx)('input',{type:'url',value:tg,onChange:ev=>stg(ev.target.value),className:'sw-input',required:true})
         ]}),
         (0,G.jsxs)('div',{children:[
-          (0,G.jsx)('label',{className:'sw-label',children:'Withdrawal Proofs Channel URL (Telegram)'}),
+          (0,G.jsx)('label',{className:'sw-label',children:'Official Proofs Channel URL (Telegram)'}),
           (0,G.jsx)('input',{type:'url',value:pc,onChange:ev=>spc(ev.target.value),className:'sw-input',required:true})
         ]}),
         (0,G.jsx)('button',{type:'submit',disabled:saving,className:'sw-btn-primary',children:saving?'SAVING...':'SAVE TELEGRAM LINKS'})

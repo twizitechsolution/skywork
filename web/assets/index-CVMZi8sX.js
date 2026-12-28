@@ -14146,20 +14146,28 @@ var Ao = o((e => {
       children: [e, (0, G.jsx)(`div`, {
         className: `toast ${d?`show`:``}`,
         style: {
-          position: `absolute`,
-          top: `60px`,
+          position: `fixed`,
+          top: `50%`,
           left: `50%`,
-          transform: `translateX(-50%)`,
-          background: `rgba(0,0,0,0.85)`,
-          color: `white`,
-          padding: `10px 20px`,
-          borderRadius: `20px`,
+          transform: `translate(-50%, -50%)`,
+          background: `rgba(15, 23, 42, 0.94)`,
+          color: `#ffffff`,
+          padding: `14px 20px`,
+          borderRadius: `16px`,
           fontSize: `13px`,
-          zIndex: 1e3,
+          fontWeight: 600,
+          lineHeight: 1.5,
+          textAlign: `center`,
+          maxWidth: `320px`,
+          width: `calc(100% - 48px)`,
+          boxShadow: `0 18px 42px rgba(2, 6, 23, 0.45)`,
+          border: `1px solid rgba(148, 163, 184, 0.25)`,
+          zIndex: 99999,
           opacity: +!!d,
-          transition: `opacity 0.3s`,
+          transition: `opacity 0.25s ease`,
           pointerEvents: `none`,
-          whiteSpace: `nowrap`
+          whiteSpace: `normal`,
+          wordBreak: `break-word`
         },
         children: l
       })]
@@ -14167,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798493000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798494000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798493000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798494000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14554,7 +14562,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798493000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798494000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -14833,7 +14841,8 @@ var Lo = _o(`LocalNotifications`, {
               })]
             })]
           }), (0, G.jsx)(`div`, {
-            className: `w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white text-xs z-10 shrink-0`,
+            className: `shrink-0`,
+            style: { width: `32px`, height: `32px`, borderRadius: `999px`, background: `#1d4ed8`, border: `1.5px solid #93c5fd`, color: `#ffffff`, display: `flex`, alignItems: `center`, justifyContent: `center`, fontSize: `12px`, zIndex: 10, boxShadow: `0 2px 8px rgba(15,23,42,0.22)` },
             children: (0, G.jsx)(`i`, {
               className: `fas fa-chevron-right`
             })
