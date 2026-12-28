@@ -14167,14 +14167,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798486000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798486000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14554,7 +14554,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798486000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -15825,7 +15825,7 @@ var Lo = _o(`LocalNotifications`, {
               })]
             })]
           })]
-        }), ne && ie && P && P.gateway === `watchpay` ? (0, G.jsxs)(`div`, {
+        }), ne && ie && P && (P.gateway === `watchpay` ? (0, G.jsxs)(`div`, {
       style: { position: `fixed`, inset: 0, zIndex: 9999, background: `#f4f6f9`, display: `flex`, flexDirection: `column`, maxWidth: `430px`, margin: `0 auto`, overflowY: `auto` },
       children: [
         (0, G.jsxs)(`div`, {
@@ -16372,7 +16372,7 @@ var Lo = _o(`LocalNotifications`, {
               })]
             })]
           })
-        })]
+        }))]
       }), (0, G.jsx)(`style`, {
         children: `
         @keyframes planFadeIn {
