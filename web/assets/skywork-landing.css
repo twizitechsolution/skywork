@@ -159,17 +159,17 @@ html, body {
 .swl-btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
 
 .swl-content {
-  padding: 14px;
+  padding: 15px 14px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 14px;
 }
 
-/* Deep SkyWork Navy → Royal Blue Hero Card (matches app promo card richness) */
+/* Deep SkyWork Navy → Royal Blue Hero Card (airy, Stripe-grade hierarchy) */
 .swl-hero {
   position: relative;
-  border-radius: 22px;
-  padding: 22px 18px 20px;
+  border-radius: 20px;
+  padding: 24px 20px 22px;
   background:
     radial-gradient(circle at 92% 8%, rgba(56, 189, 248, 0.36) 0%, transparent 48%),
     radial-gradient(circle at 6% 96%, rgba(245, 158, 11, 0.22) 0%, transparent 46%),
@@ -194,7 +194,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 .swl-verified {
@@ -227,20 +227,23 @@ html, body {
 }
 .swl-hero-h1 {
   margin: 0;
-  font-size: 25px;
-  line-height: 1.16;
+  font-size: 23px;
+  line-height: 1.3;
   font-weight: 900;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: #ffffff;
 }
 .swl-hero-h1 span {
-  color: #fef08a;
+  color: #fde047;
+  display: block;
+  margin-top: 2px;
 }
 .swl-hero-p {
-  margin: 9px 0 17px;
+  margin: 13px 0 21px;
   font-size: 12.5px;
-  line-height: 1.55;
-  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.68;
+  color: rgba(255, 255, 255, 0.88);
+  max-width: 96%;
 }
 .swl-hero-p strong {
   color: #ffffff;
@@ -292,40 +295,41 @@ html, body {
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
 }
 
-/* 3-Column Metrics Strip with Custom 3D Icons */
+/* Compact 3-Column Metrics Strip with Custom 3D Icons */
 .swl-stats-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  padding: 12px 10px;
+  padding: 10px 9px;
 }
 .swl-stat-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 10px 6px;
-  border-radius: 14px;
+  padding: 8px 4px 7px;
+  border-radius: 12px;
   background: linear-gradient(180deg, #ffffff 0%, #f1f5fb 100%);
   border: 1px solid #dbe4f0;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
 }
 .swl-stat-img {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
-  border-radius: 12px;
-  margin-bottom: 6px;
+  border-radius: 9px;
+  margin-bottom: 4px;
   mix-blend-mode: multiply;
 }
 .swl-stat-val {
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 900;
   letter-spacing: -0.02em;
   color: #0f172a;
+  line-height: 1.2;
 }
 .swl-stat-lbl {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #64748b;
   margin-top: 2px;

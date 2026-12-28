@@ -14167,14 +14167,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798491000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798492000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798491000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798492000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14554,7 +14554,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798491000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798492000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -20625,11 +20625,11 @@ const SkyWorkLanding = () => {
                 }),
                 (0, G.jsxs)(`h1`, {
                   className: `swl-hero-h1`,
-                  children: [`Instant Payments. `, (0, G.jsx)(`span`, { children: `Daily Commission.` })]
+                  children: [`Instant Payments`, (0, G.jsx)(`span`, { children: `Daily Commission` })]
                 }),
                 (0, G.jsxs)(`p`, {
                   className: `swl-hero-p`,
-                  children: [`Fast, secure UPI, IMPS & USDT order settlement with a flat `, (0, G.jsx)(`strong`, { children: `10%+8 bonus rate` }), ` right inside your browser or Android app.`]
+                  children: [`Real-time UPI, IMPS & USDT settlement with a flat `, (0, G.jsx)(`strong`, { children: `10%+8 bonus rate` }), ` — directly inside your browser or app.`]
                 }),
                 (0, G.jsxs)(`div`, {
                   className: `swl-hero-ctas`,
