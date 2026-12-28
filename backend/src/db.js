@@ -965,7 +965,8 @@ const query = {
           watchpay_base_url: params[8] !== undefined ? String(params[8]).trim().replace(/\/+$/, '') : (dbData.settings.watchpay_base_url || "https://watchpay.cc"),
           watchpay_api_key: params[9] !== undefined ? params[9] : (dbData.settings.watchpay_api_key || ""),
           watchpay_api_secret: (params[10] !== undefined && String(params[10]).trim() !== '') ? String(params[10]).trim() : (dbData.settings.watchpay_api_secret || ""),
-          watchpay_payout_enabled: params[11] !== undefined ? Boolean(params[11]) : Boolean(dbData.settings.watchpay_payout_enabled)
+          watchpay_payout_enabled: params[11] !== undefined ? Boolean(params[11]) : Boolean(dbData.settings.watchpay_payout_enabled),
+          gateway_min_amount: params[12] !== undefined ? Number(params[12]) : Number(dbData.settings.gateway_min_amount !== undefined ? dbData.settings.gateway_min_amount : 2000)
         };
         changes = 1;
         saveDb();

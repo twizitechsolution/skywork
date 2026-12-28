@@ -24,7 +24,7 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
       [pc,spc]=(0,v.useState)('https://t.me/skyworkxcwdrl'),
       [pm,spm]=(0,v.useState)('manual'),
       [upis,supis]=(0,v.useState)(''),
-      [wpEn,swpEn]=(0,v.useState)(false),
+      [wpEn,swpEn]=(0,v.useState)(false),[gwMin,sgwMin]=(0,v.useState)('2000'),
       [wpUrl,swpUrl]=(0,v.useState)('https://watchpay.cc'),
       [wpKey,swpKey]=(0,v.useState)(''),
       [wpSec,swpSec]=(0,v.useState)(''),
@@ -72,7 +72,7 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
         swpEn(Boolean(s.watchpay_enabled));
         swpUrl(s.watchpay_base_url||'https://watchpay.cc');
         swpKey(s.watchpay_api_key||'');
-        shasSec(Boolean(s.has_watchpay_secret));
+        shasSec(Boolean(s.has_watchpay_secret));if(s.gateway_min_amount!==undefined)sgwMin(String(s.gateway_min_amount));
       }
     }catch{serr('Failed to load settings.');}finally{sloading(false);}
     try{
@@ -100,7 +100,7 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
         watchpay_enabled:wpEn,
         watchpay_base_url:wpUrl.trim().replace(/\/+$/,''),
         watchpay_api_key:wpKey.trim(),
-        watchpay_api_secret:wpSec.trim()
+        watchpay_api_secret:wpSec.trim(),gateway_min_amount:Number(gwMin||2000)
       },hdrs());
       if(r.data.success){
         smsg('Admin settings saved & active immediately!');
@@ -205,7 +205,7 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
             (0,G.jsxs)('div',{style:{display:'flex',alignItems:'center',gap:'14px'},children:[
               (0,G.jsx)('div',{className:'sw-mode-icon blue',children:(0,G.jsx)('i',{className:'fas fa-shield-alt'})}),
               (0,G.jsxs)('div',{children:[
-                (0,G.jsx)('h3',{className:'sw-card-title',children:'WATCHPAY PAY-IN CONFIGURATION'}),
+                (0,G.jsxs)('div',{className:'sw-field',style:{marginBottom:'14px',maxWidth:'300px'},children:[(0,G.jsx)('label',{className:'sw-label',children:'GATEWAY MIN AMOUNT (₹) — P2P THRESHOLD'}),(0,G.jsx)('input',{type:'number',min:'0',step:'100',value:gwMin,onChange:ev=>sgwMin(ev.target.value),className:'sw-input',placeholder:'2000'})]}),(0,G.jsx)('h3',{className:'sw-card-title',children:'WATCHPAY PAY-IN CONFIGURATION'}),
                 (0,G.jsx)('p',{className:'sw-card-sub',children:'Deposits Only • SHA256 Verified Webhooks • Zero Hardcoded Keys'})
               ]})
             ]}),

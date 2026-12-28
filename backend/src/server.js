@@ -358,7 +358,8 @@ app.get('/api/settings', async (req, res) => {
       proof_channel_link: config.proof_channel_link || 'https://t.me/skyworkxcwdrl',
       payment_mode: config.payment_mode || 'manual',
       upi_ids: config.upi_ids || '',
-      watchpay_enabled: Boolean(config.watchpay_enabled)
+      watchpay_enabled: Boolean(config.watchpay_enabled),
+      gateway_min_amount: Number(config.gateway_min_amount !== undefined ? config.gateway_min_amount : 2000)
     };
     return res.json({ success: true, settings: safeSettings });
   } catch (err) {
@@ -603,6 +604,7 @@ app.get('/api/admin/settings', adminAuth, async (req, res) => {
       watchpay_api_key: config.watchpay_api_key || '',
       watchpay_api_secret: '',
       has_watchpay_secret: Boolean(config.watchpay_api_secret),
+      gateway_min_amount: Number(config.gateway_min_amount !== undefined ? config.gateway_min_amount : 2000),
       winpey_api_key: undefined,
       winpey_api_secret: undefined
     };
@@ -625,14 +627,16 @@ app.post('/api/admin/settings', adminAuth, async (req, res) => {
       watchpay_enabled,
       watchpay_base_url,
       watchpay_api_key,
-      watchpay_api_secret
+      watchpay_api_secret,
+      gateway_min_amount
     } = req.body;
 
     const cleanBaseUrl = String(watchpay_base_url || 'https://watchpay.cc').trim().replace(/\/+$/, '') || 'https://watchpay.cc';
     const cleanSecret = watchpay_api_secret !== undefined ? String(watchpay_api_secret).trim() : '';
+    const cleanMinAmt = Number(gateway_min_amount !== undefined && gateway_min_amount !== '' ? gateway_min_amount : 2000);
 
     await query.run(
-      'UPDATE settings SET level1_commission = ?, level2_commission = ?, level3_commission = ?, telegram_link = ?, payment_mode = ?, upi_ids = ?, proof_channel_link = ?, watchpay_enabled = ?, watchpay_base_url = ?, watchpay_api_key = ?, watchpay_api_secret = ?, watchpay_payout_enabled = ?',
+      'UPDATE settings SET level1_commission = ?, level2_commission = ?, level3_commission = ?, telegram_link = ?, payment_mode = ?, upi_ids = ?, proof_channel_link = ?, watchpay_enabled = ?, watchpay_base_url = ?, watchpay_api_key = ?, watchpay_api_secret = ?, watchpay_payout_enabled = ?, gateway_min_amount = ?',
       [
         Number(level1_commission || 0),
         Number(level2_commission || 0),
@@ -645,7 +649,8 @@ app.post('/api/admin/settings', adminAuth, async (req, res) => {
         cleanBaseUrl,
         watchpay_api_key !== undefined ? String(watchpay_api_key).trim() : "",
         cleanSecret,
-        false
+        false,
+        Number.isFinite(cleanMinAmt) && cleanMinAmt >= 0 ? cleanMinAmt : 2000
       ]
     );
     return res.json({ success: true, message: 'Admin settings updated successfully!' });

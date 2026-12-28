@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798494000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798495000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798494000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798495000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,7 +14562,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798494000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798495000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `def1`,
@@ -15452,7 +15452,7 @@ var Lo = _o(`LocalNotifications`, {
         ae(e), l(e.id), we(1), Se(``), Oe(null);
         try {
           swpUtr(``); swpFrame(!1);
-          let isWp = (i !== `USDT` && me === `gateway` && wpEn);
+          let isWp = (i !== `USDT`);
           let t = await W.post(isWp ? `${n}/orders/watchpay-create` : `${n}/orders`, {
             assetType: i === `USDT` ? `USDT` : `INR`,
             amount: e.amount
@@ -15992,14 +15992,21 @@ var Lo = _o(`LocalNotifications`, {
                 swpBusy(!0);
                 let oid = P.merchant_order_id || P.order_id;
                 try {
-                  let res = await W.post(`${n}/orders/watchpay-bind-utr`, { merchant_order_id: oid, utr: wpUtr });
-                  re(!1);
-                  if (res.data.status === `Completed`) {
-                    r(`Payment verified! Wallet credited.`);
+                  if (P.is_manual_submit) {
+                    await W.post(`${n}/orders/${oid}/utr`, { utr: wpUtr, amount: P.amount, assetType: `INR`, receiver_id: P.receiver_id || 1 });
+                    re(!1);
+                    r(`Payment submitted! Waiting for verification.`);
+                    e(`/history`);
                   } else {
-                    r(res.data.message || `UTR submitted! Verifying payment...`);
+                    let res = await W.post(`${n}/orders/watchpay-bind-utr`, { merchant_order_id: oid, utr: wpUtr });
+                    re(!1);
+                    if (res.data.status === `Completed`) {
+                      r(`Payment verified! Wallet credited.`);
+                    } else {
+                      r(res.data.message || `UTR submitted! Verifying payment...`);
+                    }
+                    e(`/deposit/return?order=${encodeURIComponent(oid)}`);
                   }
-                  e(`/deposit/return?order=${encodeURIComponent(oid)}`);
                 } catch (err) {
                   r(err.response?.data?.error || `Verification failed`);
                   if (err.response?.data?.status === `FAILED`) {
