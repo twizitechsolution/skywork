@@ -21,7 +21,6 @@ async function getWatchPayConfig() {
   const rawBaseUrl = String(settings.watchpay_base_url || 'https://watchpay.cc').trim().replace(/\/+$/, '');
   return {
     enabled: Boolean(settings.watchpay_enabled),
-    payoutEnabled: Boolean(settings.watchpay_payout_enabled),
     baseUrl: rawBaseUrl || 'https://watchpay.cc',
     apiKey: String(settings.watchpay_api_key || '').trim(),
     apiSecret: String(settings.watchpay_api_secret || '').trim()
@@ -215,32 +214,6 @@ async function bindUtr(merchant_order_id, utr) {
   });
 }
 
-/**
- * 4. Create Withdrawal (Pay-out): POST {base_url}/api/v1/payout/create
- */
-async function createPayout({ merchant_order_id, amount, account_name, account_number, ifsc_code, notify_url, ext }) {
-  const payload = {
-    merchant_order_id: String(merchant_order_id),
-    amount: Number(amount).toFixed(2),
-    account_name: String(account_name).trim(),
-    account_number: String(account_number).trim(),
-    ifsc_code: String(ifsc_code).trim().toUpperCase(),
-    notify_url,
-    currency: 'INR',
-    ext: ext ? String(ext) : String(merchant_order_id)
-  };
-  return callWatchPay('/api/v1/payout/create', payload);
-}
-
-/**
- * 5. Query Withdrawal Status: POST {base_url}/api/v1/payout/query
- */
-async function queryPayout(merchant_order_id, timeoutMs = 5000) {
-  return callWatchPay('/api/v1/payout/query', {
-    merchant_order_id: String(merchant_order_id)
-  }, timeoutMs);
-}
-
 module.exports = {
   getWatchPayConfig,
   generateSignature,
@@ -248,7 +221,5 @@ module.exports = {
   tryExtractUpiFromPayUrl,
   createDeposit,
   queryDeposit,
-  bindUtr,
-  createPayout,
-  queryPayout
+  bindUtr
 };

@@ -23,10 +23,8 @@ const watchpayService = require('../services/watchpayService');
 const activeQuotes = new Map();
 exports.activeQuotes = activeQuotes;
 
-// In-process atomic locks to prevent concurrent duplicate webhook/query crediting or refunding
+// In-process atomic lock to prevent concurrent duplicate webhook/query crediting
 const processingOrders = new Set();
-const processingWithdrawals = new Set();
-exports.processingWithdrawals = processingWithdrawals;
 
 exports.getPaymentQuote = async (req, res) => {
   const userId = req.user.id;

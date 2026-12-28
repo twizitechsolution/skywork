@@ -358,8 +358,7 @@ app.get('/api/settings', async (req, res) => {
       proof_channel_link: config.proof_channel_link || 'https://t.me/skyworkxcwdrl',
       payment_mode: config.payment_mode || 'manual',
       upi_ids: config.upi_ids || '',
-      watchpay_enabled: Boolean(config.watchpay_enabled),
-      watchpay_payout_enabled: Boolean(config.watchpay_payout_enabled)
+      watchpay_enabled: Boolean(config.watchpay_enabled)
     };
     return res.json({ success: true, settings: safeSettings });
   } catch (err) {
@@ -604,7 +603,6 @@ app.get('/api/admin/settings', adminAuth, async (req, res) => {
       watchpay_api_key: config.watchpay_api_key || '',
       watchpay_api_secret: '',
       has_watchpay_secret: Boolean(config.watchpay_api_secret),
-      watchpay_payout_enabled: Boolean(config.watchpay_payout_enabled),
       winpey_api_key: undefined,
       winpey_api_secret: undefined
     };
@@ -627,8 +625,7 @@ app.post('/api/admin/settings', adminAuth, async (req, res) => {
       watchpay_enabled,
       watchpay_base_url,
       watchpay_api_key,
-      watchpay_api_secret,
-      watchpay_payout_enabled
+      watchpay_api_secret
     } = req.body;
 
     const cleanBaseUrl = String(watchpay_base_url || 'https://watchpay.cc').trim().replace(/\/+$/, '') || 'https://watchpay.cc';
@@ -648,7 +645,7 @@ app.post('/api/admin/settings', adminAuth, async (req, res) => {
         cleanBaseUrl,
         watchpay_api_key !== undefined ? String(watchpay_api_key).trim() : "",
         cleanSecret,
-        Boolean(watchpay_payout_enabled)
+        false
       ]
     );
     return res.json({ success: true, message: 'Admin settings updated successfully!' });
@@ -812,106 +809,6 @@ app.post('/api/withdrawals', authMiddleware, async (req, res) => {
     }
 
     const newId = ++idTrackers.withdrawals;
-    const crypto = require('crypto');
-    const watchpayService = require('./services/watchpayService');
-    const wpCfg = await watchpayService.getWatchPayConfig();
-    const settings = dbData.settings || {};
-
-    // Automated WatchPay Pay-out when watchpay_payout_enabled is ON
-    if (wpCfg.enabled && wpCfg.payoutEnabled && wpCfg.apiKey && wpCfg.apiSecret) {
-      const merchantOrderId = `WD_${Date.now()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-      user.bcoin_balance = Number((Number(user.bcoin_balance) - amtNum).toFixed(2));
-
-      const withdrawalRec = {
-        id: newId,
-        user_id: userId,
-        merchant_order_id: merchantOrderId,
-        platform_order_id: '',
-        gateway: 'watchpay',
-        amount: amtNum,
-        amount_pending: 0,
-        fee_charged: 0,
-        account_name: bank.account_holder,
-        account_number: bank.account_number,
-        ifsc_code: bank.ifsc_code,
-        status: 'PROCESSING',
-        utr: '',
-        fail_reason: '',
-        raw_callback: null,
-        bank_account_id: bankAccountId,
-        created_at: new Date().toISOString(),
-        completed_at: null
-      };
-      dbData.withdrawals.push(withdrawalRec);
-
-      const desc = `WatchPay Payout (${merchantOrderId}) to ${bank.bank_name} A/C: ${bank.account_number}`;
-      dbData.transactions.push({
-        id: ++idTrackers.transactions,
-        user_id: userId,
-        type: 'Withdraw',
-        amount: -amtNum,
-        balance_after: user.bcoin_balance,
-        status: 'PROCESSING',
-        order_id: merchantOrderId,
-        description: desc,
-        created_at: new Date().toISOString()
-      });
-      saveDb();
-
-      const origin = req.headers.origin || (req.headers.host ? `${req.protocol}://${req.headers.host}` : '');
-      const publicBaseUrl = process.env.PUBLIC_URL || (origin && !origin.includes('localhost') ? origin : (process.env.APP_URL || 'https://skywork.us.cc'));
-      const notifyUrl = `${publicBaseUrl.replace(/\/+$/, '')}/api/webhooks/watchpay/payout`;
-
-      try {
-        const wpPayout = await watchpayService.createPayout({
-          merchant_order_id: merchantOrderId,
-          amount: amtNum,
-          account_name: bank.account_holder,
-          account_number: bank.account_number,
-          ifsc_code: bank.ifsc_code,
-          notify_url: notifyUrl,
-          ext: String(userId)
-        });
-
-        loadDb();
-        const wRec = dbData.withdrawals.find(x => x.id === newId);
-        if (wRec) {
-          wRec.platform_order_id = wpPayout.order_id || '';
-          wRec.status = String(wpPayout.status || 'PROCESSING').toUpperCase();
-          saveDb();
-        }
-        return res.json({
-          success: true,
-          message: 'Automated WatchPay withdrawal initiated!',
-          withdrawal: wRec
-        });
-      } catch (payoutErr) {
-        // Immediate atomic refund if upstream WatchPay payout API fails
-        loadDb();
-        const uRec = dbData.users.find(u => u.id == userId);
-        const wRec = dbData.withdrawals.find(x => x.id === newId);
-        if (uRec && wRec && wRec.status !== 'FAILED') {
-          uRec.bcoin_balance = Number((Number(uRec.bcoin_balance) + amtNum).toFixed(2));
-          wRec.status = 'FAILED';
-          wRec.fail_reason = payoutErr.message || 'Upstream payout API error';
-          wRec.completed_at = new Date().toISOString();
-          dbData.transactions.push({
-            id: ++idTrackers.transactions,
-            user_id: userId,
-            type: 'Refund',
-            amount: amtNum,
-            balance_after: uRec.bcoin_balance,
-            status: 'SUCCESS',
-            order_id: merchantOrderId,
-            description: `Auto-refund for failed WatchPay payout ${merchantOrderId}: ${wRec.fail_reason}`,
-            created_at: new Date().toISOString()
-          });
-          saveDb();
-        }
-        return res.status(400).json({ error: payoutErr.message || 'WatchPay payout failed; amount refunded to wallet.' });
-      }
-    }
-
     dbData.withdrawals.push({
       id: newId,
       user_id: userId,
@@ -1574,101 +1471,6 @@ app.post('/api/webhooks/watchpay/deposit', async (req, res) => {
     return res.status(200).type('text/plain').send('success');
   } catch (err) {
     console.error('[WatchPay Deposit Webhook] Error:', err);
-    return res.status(500).type('text/plain').send('error');
-  }
-});
-
-/**
- * 2. WatchPay Payout Webhook: POST /api/webhooks/watchpay/payout
- * Strict SHA256 constant-time signature verification + atomic idempotency + atomic refund on FAILED.
- */
-app.post('/api/webhooks/watchpay/payout', async (req, res) => {
-  try {
-    const data = req.body && typeof req.body === 'object' ? req.body : {};
-    console.log('[WatchPay Payout Webhook] Received:', JSON.stringify(data));
-
-    const cfg = await watchpayService.getWatchPayConfig();
-    if (!cfg.apiSecret || !watchpayService.verifySignature(data, cfg.apiSecret)) {
-      console.warn('[WatchPay Payout Webhook] Invalid signature rejected.');
-      return res.status(400).type('text/plain').send('invalid sign');
-    }
-
-    const merchantOrderId = data.merchant_order_id || data.ext;
-    if (!merchantOrderId) {
-      return res.status(200).type('text/plain').send('success');
-    }
-
-    if (orderController.processingWithdrawals.has(merchantOrderId)) {
-      return res.status(200).type('text/plain').send('success');
-    }
-    orderController.processingWithdrawals.add(merchantOrderId);
-
-    try {
-      loadDb();
-      const w = (dbData.withdrawals || []).find(
-        x => x.merchant_order_id === merchantOrderId || (data.platform_order_id && x.platform_order_id === data.platform_order_id)
-      );
-      if (!w) {
-        console.warn(`[WatchPay Payout Webhook] Withdrawal not found: ${merchantOrderId}`);
-        return res.status(200).type('text/plain').send('success');
-      }
-
-      const curStatus = String(w.status || '').toUpperCase();
-      if (curStatus === 'SUCCESS' || curStatus === 'FAILED' || curStatus === 'COMPLETED') {
-        // Idempotent skip for duplicate webhooks
-        return res.status(200).type('text/plain').send('success');
-      }
-
-      const incomingStatus = String(data.status || '').toUpperCase();
-      if (incomingStatus === 'SUCCESS') {
-        w.status = 'SUCCESS';
-        w.utr = data.utr || w.utr || '';
-        w.platform_order_id = data.platform_order_id || w.platform_order_id || '';
-        w.raw_callback = data;
-        w.completed_at = new Date().toISOString();
-
-        const tx = (dbData.transactions || []).find(t => t.order_id === w.merchant_order_id && t.type === 'Withdraw');
-        if (tx) {
-          tx.status = 'SUCCESS';
-          if (w.utr) tx.description = `${tx.description} | UTR: ${w.utr}`;
-        }
-        saveDb();
-      } else if (incomingStatus === 'FAILED') {
-        w.status = 'FAILED';
-        w.fail_reason = data.fail_reason || 'Payout failed by WatchPay';
-        w.platform_order_id = data.platform_order_id || w.platform_order_id || '';
-        w.raw_callback = data;
-        w.completed_at = new Date().toISOString();
-
-        const tx = (dbData.transactions || []).find(t => t.order_id === w.merchant_order_id && t.type === 'Withdraw');
-        if (tx) tx.status = 'FAILED';
-
-        // Atomically refund deducted amount (+ fee if applicable) back to user's wallet
-        const user = (dbData.users || []).find(u => u.id == w.user_id);
-        if (user) {
-          const refundAmt = Number(w.amount || 0) + Number(w.fee_charged || 0);
-          user.bcoin_balance = Number((Number(user.bcoin_balance || 0) + refundAmt).toFixed(2));
-          dbData.transactions.push({
-            id: ++idTrackers.transactions,
-            user_id: user.id,
-            type: 'Refund',
-            amount: refundAmt,
-            balance_after: user.bcoin_balance,
-            status: 'SUCCESS',
-            order_id: w.merchant_order_id,
-            description: `Payout failed refund for ${w.merchant_order_id}: ${w.fail_reason}`,
-            created_at: new Date().toISOString()
-          });
-        }
-        saveDb();
-      }
-    } finally {
-      orderController.processingWithdrawals.delete(merchantOrderId);
-    }
-
-    return res.status(200).type('text/plain').send('success');
-  } catch (err) {
-    console.error('[WatchPay Payout Webhook] Error:', err);
     return res.status(500).type('text/plain').send('error');
   }
 });
