@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798495000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798496000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798495000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798496000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,20 +14562,17 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798495000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798496000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
-    id: `def1`,
-    title: `Invite Friends, Earn Commissions`,
-    subtitle: `Unlock Exclusive Rewards | Join Our Referral Network Today`,
-    badge: `JOIN NOW & EARN`,
-    gradient: `from-amber-900 via-indigo-950 to-slate-900`
+    id: `sw1`,
+    image_data: `/slider_1.jpg?v=1798496000`
   }, {
-    id: `def2`,
-    title: `Smart Investments, Secure Future`,
-    subtitle: `Achieve Long-Term Financial Growth | Expert Insights`,
-    badge: `20% DAILY REWARD`,
-    gradient: `from-emerald-950 via-teal-900 to-slate-900`
+    id: `sw2`,
+    image_data: `/slider_2.jpg?v=1798496000`
+  }, {
+    id: `sw3`,
+    image_data: `/slider_3.jpg?v=1798496000`
   }],
   Wo = () => {
     let [e, t] = (0, v.useState)(Uo), [n, r] = (0, v.useState)(0);
@@ -14595,7 +14592,7 @@ var Lo = _o(`LocalNotifications`, {
       }, 4e3);
       return () => clearInterval(t)
     }, [e]), (0, G.jsxs)(`div`, {
-      className: `mx-5 mt-3 relative h-40 rounded-2xl overflow-hidden shadow-md border border-slate-800 bg-slate-900 select-none`,
+      className: `mx-5 mt-3 relative rounded-2xl overflow-hidden shadow-md border border-slate-200 bg-slate-900 select-none`, style: { aspectRatio: `2 / 1`, height: `auto` },
       children: [(0, G.jsx)(`div`, {
         className: `w-full h-full relative`,
         children: e.map((e, t) => (0, G.jsx)(`div`, {
