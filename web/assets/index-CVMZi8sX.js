@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798496000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798497000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798496000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798497000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,17 +14562,17 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798496000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798497000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `sw1`,
-    image_data: `/slider_1.jpg?v=1798496000`
+    image_data: `/slider_1.jpg?v=1798497000`
   }, {
     id: `sw2`,
-    image_data: `/slider_2.jpg?v=1798496000`
+    image_data: `/slider_2.jpg?v=1798497000`
   }, {
     id: `sw3`,
-    image_data: `/slider_3.jpg?v=1798496000`
+    image_data: `/slider_3.jpg?v=1798497000`
   }],
   Wo = () => {
     let [e, t] = (0, v.useState)(Uo), [n, r] = (0, v.useState)(0);
