@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798571000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798572000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798571000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798572000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,7 +14562,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798571000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798572000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `sw1`,
@@ -15942,18 +15942,6 @@ var Lo = _o(`LocalNotifications`, {
                     (0, G.jsxs)(`span`, { style: { fontSize: `12px`, color: `#334155`, fontWeight: 600, overflow: `hidden`, textOverflow: `ellipsis` }, children: [`Remark: `, P.remark || P.platform_order_id || P.order_id] }),
                     (0, G.jsx)(`button`, { type: `button`, onClick: () => copyText(String(P.remark || P.platform_order_id || P.order_id), `Remark copied!`), style: { background: `#2563eb`, color: `#fff`, border: `none`, borderRadius: `6px`, padding: `4px 10px`, fontSize: `11px`, fontWeight: 700, cursor: `pointer` }, children: `Copy` })
                   ]
-                }),
-                (0, G.jsx)(`div`, { style: { width: `100%`, fontSize: `11px`, color: `#dc2626`, fontWeight: 600, textAlign: `left` }, children: `Adding the remark ensures your payment is credited in time.` }),
-                (P.qr_code || P.upi_intent || P.upi_id) && (0, G.jsxs)(`button`, {
-                  type: `button`,
-                  onClick: () => {
-                    let qrUrl = P.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(P.upi_intent || `upi://pay?pa=${P.upi_id}&pn=Merchant&am=${Number(P.amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent(P.remark || P.order_id)}`)}`;
-                    let a = document.createElement(`a`);
-                    a.href = qrUrl; a.download = `skywork_qr_${P.order_id}.png`; a.target = `_blank`;
-                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                  },
-                  style: { width: `100%`, padding: `9px`, borderRadius: `10px`, border: `1px solid #bfdbfe`, background: `#eff6ff`, color: `#1d4ed8`, fontWeight: 700, fontSize: `12px`, cursor: `pointer`, display: `flex`, alignItems: `center`, justifyContent: `center`, gap: `6px` },
-                  children: [(0, G.jsx)(`i`, { className: `fas fa-download` }), `Save QR Code`]
                 })
               ]
             }),
