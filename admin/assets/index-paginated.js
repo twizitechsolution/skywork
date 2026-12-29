@@ -600,14 +600,18 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
   const norm=s=>String(s||'').trim().toLowerCase();
 
   const stats=(0,v.useMemo)(()=>{
-    let gwCnt=0,gwVol=0,manCnt=0,manVol=0,pendCnt=0,pendVol=0;
+    let compCnt=0,compVol=0,gwCnt=0,gwVol=0,manCnt=0,manVol=0,pendCnt=0,pendVol=0;
     for(const o of orders){
       const amt=Number(o.actual_amount>0?o.actual_amount:o.amount)||0;
       const sl=norm(o.status);
-      if(isGw(o)){gwCnt++;gwVol+=amt;}else{manCnt++;manVol+=amt;}
+      const isOk=['completed','success','partial','approved'].includes(sl);
+      if(isOk){
+        compCnt++;compVol+=amt;
+        if(isGw(o)){gwCnt++;gwVol+=amt;}else{manCnt++;manVol+=amt;}
+      }
       if(['confirming','pending','admin review','processing'].includes(sl)){pendCnt++;pendVol+=amt;}
     }
-    return {total:orders.length,gwCnt,gwVol,manCnt,manVol,pendCnt,pendVol};
+    return {total:compCnt,totalVol:compVol,gwCnt,gwVol,manCnt,manVol,pendCnt,pendVol};
   },[orders]);
 
   const filtered=(0,v.useMemo)(()=>{
@@ -656,9 +660,9 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
 
   return (0,G.jsxs)('div',{className:'swo-wrap',children:[
     (0,G.jsxs)('div',{className:'swo-kpis',children:[
-      (0,G.jsxs)('div',{className:'swo-kpi',children:[(0,G.jsx)('div',{className:'swo-kpi-lbl',children:'Total Deposit Orders'}),(0,G.jsx)('div',{className:'swo-kpi-val',children:stats.total}),(0,G.jsxs)('div',{className:'swo-kpi-sub',children:[filtered.length,' matching filter']})]}),
-      (0,G.jsxs)('div',{className:'swo-kpi',children:[(0,G.jsx)('div',{className:'swo-kpi-lbl',children:'Payment Gateway (Auto)'}),(0,G.jsxs)('div',{className:'swo-kpi-val',style:{color:'#38bdf8'},children:['₹',fmt(stats.gwVol)]}),(0,G.jsxs)('div',{className:'swo-kpi-sub',children:[stats.gwCnt,' WatchPay orders']})]}),
-      (0,G.jsxs)('div',{className:'swo-kpi',children:[(0,G.jsx)('div',{className:'swo-kpi-lbl',children:'Manual / P2P Deposits'}),(0,G.jsxs)('div',{className:'swo-kpi-val',style:{color:'#c4b5fd'},children:['₹',fmt(stats.manVol)]}),(0,G.jsxs)('div',{className:'swo-kpi-sub',children:[stats.manCnt,' P2P / Manual orders']})]}),
+      (0,G.jsxs)('div',{className:'swo-kpi',children:[(0,G.jsx)('div',{className:'swo-kpi-lbl',children:'Total Approved Deposits'}),(0,G.jsx)('div',{className:'swo-kpi-val',children:stats.total}),(0,G.jsxs)('div',{className:'swo-kpi-sub',children:['₹',fmt(stats.totalVol),' completed']})]}),
+      (0,G.jsxs)('div',{className:'swo-kpi',children:[(0,G.jsx)('div',{className:'swo-kpi-lbl',children:'Payment Gateway (Auto)'}),(0,G.jsxs)('div',{className:'swo-kpi-val',style:{color:'#38bdf8'},children:['₹',fmt(stats.gwVol)]}),(0,G.jsxs)('div',{className:'swo-kpi-sub',children:[stats.gwCnt,' Auto-Approved orders']})]}),
+      (0,G.jsxs)('div',{className:'swo-kpi',children:[(0,G.jsx)('div',{className:'swo-kpi-lbl',children:'Manual / P2P Deposits'}),(0,G.jsxs)('div',{className:'swo-kpi-val',style:{color:'#c4b5fd'},children:['₹',fmt(stats.manVol)]}),(0,G.jsxs)('div',{className:'swo-kpi-sub',children:[stats.manCnt,' Approved P2P / Manual']})]}),
       (0,G.jsxs)('div',{className:'swo-kpi',children:[(0,G.jsx)('div',{className:'swo-kpi-lbl',children:'Pending / Confirming'}),(0,G.jsxs)('div',{className:'swo-kpi-val',style:{color:'#fbbf24'},children:[stats.pendCnt]}),(0,G.jsxs)('div',{className:'swo-kpi-sub',children:['₹',fmt(stats.pendVol),' awaiting action']})]})
     ]}),
 
