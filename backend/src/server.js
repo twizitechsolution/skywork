@@ -380,78 +380,117 @@ app.post('/api/admin/users/:id/toggle-block', adminAuth, adminController.toggleU
 app.post('/api/admin/users/:id/toggle-red-flag', adminAuth, adminController.toggleUserRedFlag);
 app.get('/api/admin/orders', adminAuth, async (req, res) => {
   try {
-    const list = await query.all(`
-      SELECT orders.*, users.uid as user_uid, users.mobile as user_mobile 
-      FROM orders 
-      LEFT JOIN users ON orders.user_id = users.id 
-      ORDER BY orders.id DESC
-    `);
-
+    const { isMysqlConnected, getPool } = require('./mysql');
     const { loadDb, saveDb, dbData } = require('./db');
     loadDb();
 
+    let list = [];
+    if (isMysqlConnected() && getPool()) {
+      const [rows] = await getPool().query(`
+        SELECT o.*, u.uid as user_uid, u.mobile as user_mobile
+        FROM \`orders\` o
+        LEFT JOIN \`users\` u ON o.user_id = u.id
+        ORDER BY o.id DESC
+      `);
+      list = rows.map(r => {
+        let extra = {};
+        if (r.extra_json) {
+          try { extra = typeof r.extra_json === 'string' ? JSON.parse(r.extra_json) : r.extra_json; } catch {}
+        }
+        return { ...extra, ...r };
+      });
+    } else {
+      list = await query.all(`
+        SELECT orders.*, users.uid as user_uid, users.mobile as user_mobile
+        FROM orders
+        LEFT JOIN users ON orders.user_id = users.id
+        ORDER BY orders.id DESC
+      `);
+    }
+
     const now = new Date();
     let autoRejectedAny = false;
+    const settings = dbData.settings || {};
+    const adminUpis = (settings.upi_ids || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+    const strictAdminUpi = adminUpis.length > 0 ? adminUpis[0] : '';
 
     list.forEach(order => {
-      // Check 3-hour auto-reject threshold
-      const orderDate = new Date(order.created_at || order.createdAt || (order.timer_expiry ? new Date(order.timer_expiry).getTime() - 900000 : null));
-      const hoursPassed = orderDate ? (now.getTime() - orderDate.getTime()) / (1000 * 60 * 60) : 0;
+      // Detect WatchPay automated gateway orders strictly
+      const isGateway = String(order.gateway || '').toLowerCase() === 'watchpay' ||
+        (order.platform_order_id && String(order.platform_order_id).startsWith('ORD_'));
 
-      if (hoursPassed >= 3 && order.status !== 'Completed' && order.status !== 'Canceled') {
+      order.is_gateway = isGateway;
+      order.payment_channel = isGateway ? 'GATEWAY' : ((order.receiver_id && order.receiver_id != 1) ? 'P2P' : 'MANUAL');
+
+      // Check 3-hour auto-reject threshold for stale non-completed orders
+      const orderDate = new Date(order.created_at || order.createdAt || (order.timer_expiry ? new Date(order.timer_expiry).getTime() - 900000 : null));
+      const hoursPassed = orderDate && !isNaN(orderDate.getTime()) ? (now.getTime() - orderDate.getTime()) / (1000 * 60 * 60) : 0;
+      const stLower = String(order.status || '').toLowerCase();
+
+      if (hoursPassed >= 3 && !['completed', 'success', 'partial', 'canceled', 'cancelled', 'failed', 'rejected'].includes(stLower)) {
         order.status = 'Canceled';
-        order.cancel_reason = 'Auto-Reject';
+        order.cancel_reason = isGateway ? 'Auto Reject (Gateway)' : 'Auto-Reject';
         order.is_auto_rejected = true;
         autoRejectedAny = true;
 
         const dbOrder = (dbData.orders || []).find(o => o.order_id === order.order_id);
         if (dbOrder) {
           dbOrder.status = 'Canceled';
-          dbOrder.cancel_reason = 'Auto-Reject';
+          dbOrder.cancel_reason = order.cancel_reason;
           dbOrder.is_auto_rejected = true;
         }
         if (order.withdrawal_id) {
           const w = (dbData.withdrawals || []).find(x => x.id == order.withdrawal_id);
-          if (w) {
-            w.amount_pending += order.amount;
-          }
+          if (w) w.amount_pending += order.amount;
         }
       }
 
-      const recId = order.receiver_id;
-      const settings = dbData.settings || {};
-      const adminUpis = (settings.upi_ids || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-      const strictAdminUpi = adminUpis.length > 0 ? adminUpis[0] : null;
-      if (order.receiver_details && order.receiver_details.upi_id) {
-        order.receiver_name = order.receiver_details.receiver_name || 'User Merchant';
-        order.receiver_bank = order.receiver_details.bank_name || 'Bank';
-        order.receiver_account = order.receiver_details.account_number || 'N/A';
-        order.receiver_upi = strictAdminUpi || order.receiver_details.upi_id;
-        order.receiver_mobile = order.receiver_details.mobile || 'N/A';
-      } else if (recId && recId != 1) {
-        const receiverUser = (dbData.users || []).find(u => u.id == recId);
-        const bankAcc = (dbData.bank_accounts || []).find(b => b.user_id == recId && b.status === 'Active') ||
-                        (dbData.bank_accounts || []).find(b => b.user_id == recId);
-        order.receiver_mobile = receiverUser ? receiverUser.mobile : 'N/A';
-        order.receiver_uid = receiverUser ? receiverUser.uid : 'N/A';
-        order.receiver_name = bankAcc ? bankAcc.account_holder : (receiverUser ? (receiverUser.username || 'P2P Seller') : 'P2P Seller');
-        order.receiver_bank = bankAcc ? bankAcc.bank_name : 'Bank';
-        order.receiver_account = bankAcc ? bankAcc.account_number : 'N/A';
-        order.receiver_upi = strictAdminUpi || (bankAcc ? bankAcc.upi_id : (receiverUser ? `${receiverUser.mobile}@upi` : 'N/A'));
+      if (isGateway) {
+        // Automated Payment Gateway: NEVER stamp manual Admin UPI onto gateway orders!
+        order.receiver_name = 'Payment Gateway';
+        order.receiver_bank = 'WatchPay Auto';
+        order.receiver_account = order.platform_order_id || order.gateway_order_no || 'AUTO';
+        order.receiver_upi = '';
+        order.receiver_mobile = '';
+        order.gateway_state_label = ['completed', 'success', 'partial'].includes(String(order.status || '').toLowerCase())
+          ? 'Auto Approve Payment Gateway'
+          : (['canceled', 'cancelled', 'failed', 'rejected'].includes(String(order.status || '').toLowerCase())
+            ? 'Auto Reject Payment Gateway'
+            : 'Auto Gateway Processing');
       } else {
-        order.receiver_mobile = '8763527330';
-        order.receiver_uid = 'M118248';
-        order.receiver_name = 'Rahul Sharma';
-        order.receiver_bank = 'HDFC Bank';
-        order.receiver_account = '50100481729381';
-        order.receiver_upi = strictAdminUpi || '8763527330@upi';
+        const recId = order.receiver_id;
+        let recObj = order.receiver_details;
+        if (typeof recObj === 'string') {
+          try { recObj = JSON.parse(recObj); } catch { recObj = null; }
+        }
+        if (recObj && recObj.upi_id) {
+          order.receiver_name = recObj.receiver_name || (recId && recId != 1 ? 'P2P Seller' : 'Admin Account');
+          order.receiver_bank = recObj.bank_name || (recId && recId != 1 ? 'P2P UPI' : 'Manual UPI');
+          order.receiver_account = recObj.account_number || 'N/A';
+          order.receiver_upi = recObj.upi_id;
+          order.receiver_mobile = recObj.mobile || 'N/A';
+        } else if (recId && recId != 1) {
+          const receiverUser = (dbData.users || []).find(u => u.id == recId);
+          const bankAcc = (dbData.bank_accounts || []).find(b => b.user_id == recId && b.status === 'Active') ||
+                          (dbData.bank_accounts || []).find(b => b.user_id == recId);
+          order.receiver_mobile = receiverUser ? receiverUser.mobile : 'N/A';
+          order.receiver_uid = receiverUser ? receiverUser.uid : 'N/A';
+          order.receiver_name = bankAcc ? bankAcc.account_holder : (receiverUser ? (receiverUser.username || 'P2P Seller') : 'P2P Seller');
+          order.receiver_bank = bankAcc ? bankAcc.bank_name : 'Bank';
+          order.receiver_account = bankAcc ? bankAcc.account_number : 'N/A';
+          order.receiver_upi = (bankAcc && bankAcc.upi_id) ? bankAcc.upi_id : (receiverUser ? `${receiverUser.mobile}@upi` : 'N/A');
+        } else {
+          order.receiver_mobile = 'Admin';
+          order.receiver_uid = 'ADMIN';
+          order.receiver_name = 'Manual UPI Fallback';
+          order.receiver_bank = 'Manual UPI';
+          order.receiver_account = 'N/A';
+          order.receiver_upi = strictAdminUpi || 'N/A';
+        }
       }
     });
 
-    if (autoRejectedAny) {
-      saveDb();
-    }
-
+    if (autoRejectedAny) saveDb();
     return res.json({ success: true, orders: list });
   } catch (err) {
     return res.status(500).json({ error: err.message });
