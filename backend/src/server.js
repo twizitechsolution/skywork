@@ -189,6 +189,7 @@ app.get('/api/orders', authMiddleware, orderController.listOrders);
 app.post('/api/orders/quote', authMiddleware, orderController.getPaymentQuote);
 app.post('/api/orders', authMiddleware, orderController.createOrder);
 app.post('/api/orders/utr', authMiddleware, orderController.submitUtr);
+app.post('/api/orders/:orderId/utr', authMiddleware, orderController.createOrder);
 app.post('/api/orders/:orderId/submit-p2p', authMiddleware, orderController.createOrder);
 app.post('/api/orders/check-status', authMiddleware, orderController.checkOrderStatus);
 app.post('/api/orders/watchpay-create', authMiddleware, orderController.createWatchPayDeposit);

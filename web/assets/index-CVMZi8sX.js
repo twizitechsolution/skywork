@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798497000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798571000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798497000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798571000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,7 +14562,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798497000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798571000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `sw1`,
@@ -15282,7 +15282,7 @@ var Lo = _o(`LocalNotifications`, {
       let e = new URLSearchParams(t.search).get(`tab`);
       a(e?.toLowerCase() === `usdt` ? `USDT` : `INR`)
     }, [t.search]);
-    let [o, s] = (0, v.useState)(`all`), [c, l] = (0, v.useState)(null), [u, d] = (0, v.useState)([]), [f, p] = (0, v.useState)([]), [m, h] = (0, v.useState)([]), [g, _] = (0, v.useState)(!0), [y, b] = (0, v.useState)([]), [x, S] = (0, v.useState)(new Set), [C, w] = (0, v.useState)(Ko), T = (0, v.useRef)(null), [E, ee] = (0, v.useState)(!1), [D, te] = (0, v.useState)(0), O = (0, v.useRef)(0), k = (0, v.useRef)(null), [ne, re] = (0, v.useState)(!1), [ie, ae] = (0, v.useState)(null), [A, j] = (0, v.useState)(``), [oe, se] = (0, v.useState)(1), [ce, le] = (0, v.useState)(`1`), [M, N] = (0, v.useState)(!1), [ue, de] = (0, v.useState)(null), [fe, pe] = (0, v.useState)(``), [me, he] = (0, v.useState)(`gateway`), [wpEn, swpEn] = (0, v.useState)(!1), [wpUtr, swpUtr] = (0, v.useState)(``), [wpBusy, swpBusy] = (0, v.useState)(!1), [wpFrame, swpFrame] = (0, v.useState)(!1), [ge, _e] = (0, v.useState)([]), [ve, ye] = (0, v.useState)(``), [P, be] = (0, v.useState)(null), [xe, Se] = (0, v.useState)(``), [Ce, we] = (0, v.useState)(1), [Te, Ee] = (0, v.useState)(!1), [De, Oe] = (0, v.useState)(null), [ke, Ae] = (0, v.useState)(`15:00`), [je, Me] = (0, v.useState)([]), copyText = (text, msg) => {
+    let [o, s] = (0, v.useState)(`all`), [c, l] = (0, v.useState)(null), [u, d] = (0, v.useState)([]), [f, p] = (0, v.useState)([]), [m, h] = (0, v.useState)([]), [g, _] = (0, v.useState)(!0), [y, b] = (0, v.useState)([]), [x, S] = (0, v.useState)(new Set), [C, w] = (0, v.useState)(Ko), T = (0, v.useRef)(null), [E, ee] = (0, v.useState)(!1), [D, te] = (0, v.useState)(0), O = (0, v.useRef)(0), k = (0, v.useRef)(null), [ne, re] = (0, v.useState)(!1), [ie, ae] = (0, v.useState)(null), [A, j] = (0, v.useState)(``), [oe, se] = (0, v.useState)(1), [ce, le] = (0, v.useState)(`1`), [M, N] = (0, v.useState)(!1), [ue, de] = (0, v.useState)(null), [fe, pe] = (0, v.useState)(``), [me, he] = (0, v.useState)(`gateway`), [wpEn, swpEn] = (0, v.useState)(!1), [wpUtr, swpUtr] = (0, v.useState)(``), [wpShot, swpShot] = (0, v.useState)(``), [wpShotName, swpShotName] = (0, v.useState)(``), [wpBusy, swpBusy] = (0, v.useState)(!1), [wpFrame, swpFrame] = (0, v.useState)(!1), [ge, _e] = (0, v.useState)([]), [ve, ye] = (0, v.useState)(``), [P, be] = (0, v.useState)(null), [xe, Se] = (0, v.useState)(``), [Ce, we] = (0, v.useState)(1), [Te, Ee] = (0, v.useState)(!1), [De, Oe] = (0, v.useState)(null), [ke, Ae] = (0, v.useState)(`15:00`), [je, Me] = (0, v.useState)([]), copyText = (text, msg) => {
       try {
         let ta = document.createElement("textarea");
         ta.value = text;
@@ -15448,7 +15448,7 @@ var Lo = _o(`LocalNotifications`, {
         }
         ae(e), l(e.id), we(1), Se(``), Oe(null);
         try {
-          swpUtr(``); swpFrame(!1);
+          swpUtr(``); swpShot(``); swpShotName(``); swpFrame(!1);
           let isWp = (i !== `USDT`);
           let t = await W.post(isWp ? `${n}/orders/watchpay-create` : `${n}/orders`, {
             assetType: i === `USDT` ? `USDT` : `INR`,
@@ -15862,7 +15862,7 @@ var Lo = _o(`LocalNotifications`, {
                   style: { textAlign: `right` },
                   children: [
                     (0, G.jsx)(`div`, { style: { fontSize: `12px`, opacity: 0.9, fontWeight: 500 }, children: `Time left` }),
-                    (0, G.jsxs)(`div`, { style: { fontSize: `18px`, fontWeight: 700, marginTop: `4px`, display: `flex`, alignItems: `center`, gap: `6px`, justifyContent: `flex-end` }, children: [(0, G.jsx)(`i`, { className: `far fa-clock`, style: { fontSize: `15px` } }), ke || `09:59`] })
+                    (0, G.jsxs)(`div`, { style: { fontSize: `18px`, fontWeight: 700, marginTop: `4px`, display: `flex`, alignItems: `center`, gap: `6px`, justifyContent: `flex-end` }, children: [(0, G.jsx)(`i`, { className: `far fa-clock`, style: { fontSize: `15px` } }), ke || `05:00`] })
                   ]
                 })
               ]
@@ -15875,9 +15875,7 @@ var Lo = _o(`LocalNotifications`, {
                   children: [
                     [
                       { name: `Paytm`, icon: `/paytm_icon.png`, scheme: `paytmmp://`, bg: `#f8fafc`, color: `#0284c7` },
-                      { name: `PhonePe`, icon: `/phonepe_icon.png`, scheme: `phonepe://`, bg: `#faf5ff`, color: `#7e22ce` },
-                      { name: `GPay`, icon: `/gpay_icon.png`, scheme: `tez://`, bg: `#f0fdf4`, color: `#16a34a` },
-                      { name: `BHIM`, icon: `/bhim_icon.png`, scheme: `upi://`, bg: `#fff7ed`, color: `#ea580c` }
+                      { name: `PhonePe`, icon: `/phonepe_icon.png`, scheme: `phonepe://`, bg: `#faf5ff`, color: `#7e22ce` }
                     ].map(app => (0, G.jsxs)(`button`, {
                       key: app.name,
                       type: `button`,
@@ -15975,6 +15973,43 @@ var Lo = _o(`LocalNotifications`, {
                   style: { width: `100%`, padding: `10px 12px`, borderRadius: `10px`, border: `1px solid #cbd5e1`, fontSize: `14px`, fontWeight: 600, outline: `none`, boxSizing: `border-box` }
                 })
               ]
+            }),
+            P.is_manual_submit && (0, G.jsxs)(`div`, {
+              style: { background: `#fff`, borderRadius: `14px`, padding: `12px 14px`, border: `1px solid ${wpShot ? `#86efac` : `#eef0f4`}` },
+              children: [
+                (0, G.jsxs)(`div`, { style: { display: `flex`, justifyContent: `space-between`, alignItems: `center`, marginBottom: `8px` }, children: [
+                  (0, G.jsx)(`span`, { style: { fontSize: `13px`, fontWeight: 700, color: `#1e293b` }, children: `Upload Payment Screenshot` }),
+                  (0, G.jsx)(`span`, { style: { fontSize: `11px`, color: wpShot ? `#16a34a` : `#ef4444`, fontWeight: 700 }, children: wpShot ? `Uploaded ✓` : `Required *` })
+                ] }),
+                (0, G.jsxs)(`label`, {
+                  style: { display: `flex`, flexDirection: `column`, alignItems: `center`, justifyContent: `center`, gap: `6px`, padding: `14px 10px`, borderRadius: `10px`, border: `1.5px dashed ${wpShot ? `#22c55e` : `#93c5fd`}`, background: wpShot ? `#f0fdf4` : `#eff6ff`, cursor: `pointer`, textAlign: `center` },
+                  children: [
+                    (0, G.jsx)(`input`, {
+                      type: `file`,
+                      accept: `image/*`,
+                      style: { display: `none` },
+                      onChange: ev => {
+                        let f = ev.target.files && ev.target.files[0];
+                        if (!f) return;
+                        swpShotName(f.name);
+                        let fr = new FileReader();
+                        fr.onload = () => swpShot(String(fr.result || ``));
+                        fr.readAsDataURL(f);
+                      }
+                    }),
+                    wpShot
+                      ? (0, G.jsxs)(G.Fragment, { children: [
+                          (0, G.jsx)(`img`, { src: wpShot, alt: `Proof`, style: { maxHeight: `110px`, maxWidth: `100%`, borderRadius: `8px`, objectFit: `contain` } }),
+                          (0, G.jsx)(`span`, { style: { fontSize: `11px`, color: `#15803d`, fontWeight: 700 }, children: wpShotName || `Tap to change screenshot` })
+                        ] })
+                      : (0, G.jsxs)(G.Fragment, { children: [
+                          (0, G.jsx)(`i`, { className: `fas fa-cloud-upload-alt`, style: { fontSize: `20px`, color: `#2563eb` } }),
+                          (0, G.jsx)(`span`, { style: { fontSize: `12px`, color: `#1d4ed8`, fontWeight: 700 }, children: `Tap to upload payment screenshot` }),
+                          (0, G.jsx)(`span`, { style: { fontSize: `10px`, color: `#64748b` }, children: `PNG, JPG up to 5MB` })
+                        ] })
+                  ]
+                })
+              ]
             })
           ]
         }),
@@ -15984,15 +16019,15 @@ var Lo = _o(`LocalNotifications`, {
             (0, G.jsx)(`button`, { type: `button`, onClick: () => re(!1), style: { padding: `13px`, borderRadius: `12px`, border: `1px solid #e2e8f0`, background: `#fff`, color: `#334155`, fontWeight: 700, fontSize: `14px`, cursor: `pointer` }, children: `Cancel` }),
             (0, G.jsx)(`button`, {
               type: `button`,
-              disabled: wpBusy || (wpUtr || ``).length < 8,
+              disabled: wpBusy || (wpUtr || ``).length < 8 || (P.is_manual_submit && !wpShot),
               onClick: async () => {
                 swpBusy(!0);
                 let oid = P.merchant_order_id || P.order_id;
                 try {
                   if (P.is_manual_submit) {
-                    await W.post(`${n}/orders/${oid}/utr`, { utr: wpUtr, amount: P.amount, assetType: `INR`, receiver_id: P.receiver_id || 1 });
+                    await W.post(`${n}/orders/${oid}/submit-p2p`, { utr: wpUtr, screenshot: wpShot, amount: P.amount, assetType: `INR`, receiver_id: P.receiver_id || 1 });
                     re(!1);
-                    r(`Payment submitted! Waiting for verification.`);
+                    r(`Payment submitted! Status: Pending verification.`);
                     e(`/history`);
                   } else {
                     let res = await W.post(`${n}/orders/watchpay-bind-utr`, { merchant_order_id: oid, utr: wpUtr });
@@ -16014,7 +16049,7 @@ var Lo = _o(`LocalNotifications`, {
                   swpBusy(!1);
                 }
               },
-              style: { padding: `13px`, borderRadius: `12px`, border: `none`, background: (wpUtr || ``).length >= 8 ? `linear-gradient(135deg, #2563eb, #0ea5e9)` : `#cbd5e1`, color: `#fff`, fontWeight: 700, fontSize: `14px`, cursor: `pointer` },
+              style: { padding: `13px`, borderRadius: `12px`, border: `none`, background: ((wpUtr || ``).length >= 8 && (!P.is_manual_submit || wpShot)) ? `linear-gradient(135deg, #2563eb, #0ea5e9)` : `#cbd5e1`, color: `#fff`, fontWeight: 700, fontSize: `14px`, cursor: `pointer` },
               children: wpBusy ? `Verifying...` : `Submit`
             })
           ]

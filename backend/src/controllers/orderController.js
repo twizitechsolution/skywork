@@ -150,7 +150,7 @@ exports.getPaymentQuote = async (req, res) => {
 
       if (matchedUser) {
         receiverId = matchedUser.id;
-        timerExpiry = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
         
         const activeBanks = dbData.bank_accounts.filter(b => b.user_id == receiverId && b.status === 'Active');
         const bank = activeBanks.length > 0 
@@ -178,7 +178,7 @@ exports.getPaymentQuote = async (req, res) => {
       } else {
         // Fallback to Admin (ID 1) - STRICTLY use Admin settings UPI ID and a random user name
         receiverId = 1;
-        timerExpiry = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
         
         const randomUserNames = ['Rahul Sharma', 'Amit Kumar', 'Vikash Patel', 'Rohit Verma', 'Suresh Yadav', 'Ankit Singh', 'Deepak Gupta', 'Manish Tiwari', 'Rajesh Nair', 'Karan Mehta'];
         const randomName = randomUserNames[Math.floor(Math.random() * randomUserNames.length)];
@@ -218,7 +218,7 @@ exports.getPaymentQuote = async (req, res) => {
         upi_id: 'usdt@wallet',
         mobile: '0000000000'
       };
-      timerExpiry = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
     }
 
     // Cache virtual quote details in memory so submit-p2p uses exact plan amount
@@ -340,7 +340,7 @@ exports.createOrder = async (req, res) => {
       return res.status(400).json({ error: 'Invalid asset type.' });
     }
 
-    const timerExpiry = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    const timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
     const finalReceiverId = receiver_id || 1;
 
     // Build receiver details
@@ -766,7 +766,7 @@ exports.createWatchPayDeposit = async (req, res) => {
 
     const expectedIncome = (amtNum * 0.10) + 8.0;
     const quota = amtNum + expectedIncome;
-    const timerExpiry = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    const timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
     // Helper: return P2P Seller or Admin Fallback UPI using the unified WatchPay-style checkout modal
     const buildManualOrP2pOrder = async (reasonLabel) => {
@@ -902,7 +902,7 @@ exports.createWatchPayDeposit = async (req, res) => {
     const upiId = details.upiId || '';
     const upiIntent = details.upiLink || '';
     const remark = details.remark || details.orderNo || wpRes.gateway_order_no || merchantOrderId;
-    const orderTimerExpiry = details.expiresAtMs ? new Date(details.expiresAtMs).toISOString() : new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const orderTimerExpiry = details.expiresAtMs ? new Date(details.expiresAtMs).toISOString() : new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
     console.log('[WatchPay CreateDeposit] Extracted:', {
       merchantOrderId,
