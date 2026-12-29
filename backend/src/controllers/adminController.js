@@ -1,5 +1,75 @@
 const jwt = require('jsonwebtoken');
 const { query } = require('../db');
+const { getPool, isMysqlConnected } = require('../mysql');
+
+// ── Real-Time Data Helpers (Direct MySQL when connected, zero stale JSON reads) ──
+const COMPLETED_STATUSES = new Set(['completed', 'success', 'partial']);
+const PENDING_STATUSES = new Set(['pending', 'confirming', 'admin review', 'processing']);
+const FAILED_STATUSES = new Set(['canceled', 'cancelled', 'failed', 'rejected']);
+
+function normStatus(s) {
+  return String(s || '').trim().toLowerCase();
+}
+
+function toDateKey(val) {
+  if (!val) return '';
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return val.toISOString().split('T')[0];
+  }
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0];
+}
+
+function parseExtra(row) {
+  if (!row || !row.extra_json) return row;
+  try {
+    const extra = typeof row.extra_json === 'string' ? JSON.parse(row.extra_json) : row.extra_json;
+    if (extra && typeof extra === 'object') {
+      return { ...extra, ...row };
+    }
+  } catch {}
+  return row;
+}
+
+async function fetchLiveDataset() {
+  const start = Date.now();
+  if (isMysqlConnected()) {
+    const pool = getPool();
+    if (pool) {
+      const [[orders], [txns], [users], [products]] = await Promise.all([
+        pool.query('SELECT * FROM `orders` ORDER BY id DESC'),
+        pool.query('SELECT * FROM `transactions` ORDER BY id DESC'),
+        pool.query('SELECT * FROM `users` ORDER BY id DESC'),
+        pool.query('SELECT * FROM `products` ORDER BY id ASC')
+      ]);
+      return {
+        source: 'mysql',
+        queryMs: Date.now() - start,
+        orders: orders.map(parseExtra),
+        txns: txns.map(parseExtra),
+        users: users.map(parseExtra),
+        products
+      };
+    }
+  }
+
+  const [orders, txns, users, products] = await Promise.all([
+    query.all('SELECT * FROM orders ORDER BY id DESC'),
+    query.all('SELECT * FROM transactions ORDER BY id DESC'),
+    query.all('SELECT * FROM users ORDER BY id DESC'),
+    query.all('SELECT * FROM products ORDER BY id ASC')
+  ]);
+  return {
+    source: 'local',
+    queryMs: Date.now() - start,
+    orders: orders || [],
+    txns: txns || [],
+    users: users || [],
+    products: products || []
+  };
+}
 
 exports.adminLogin = async (req, res) => {
   const { username, password } = req.body;
@@ -40,11 +110,9 @@ exports.changeAdminPassword = async (req, res) => {
     if (!currentPassword || !newPassword || !confirmPassword) {
       return res.status(400).json({ error: 'Please fill current password, new password and confirm password.' });
     }
-
     if (newPassword !== confirmPassword) {
       return res.status(400).json({ error: 'New password and confirm password do not match.' });
     }
-
     if (newPassword.length < 5) {
       return res.status(400).json({ error: 'New password must be at least 5 characters long.' });
     }
@@ -75,69 +143,90 @@ exports.changeAdminPassword = async (req, res) => {
 
 exports.getDashboardStats = async (req, res) => {
   try {
-    const userCount = await query.get('SELECT COUNT(*) as count FROM users');
-    const depositVolume = await query.get('SELECT SUM(amount) as sum FROM orders WHERE status = "Completed"');
-    const pendingCount = await query.get('SELECT COUNT(*) as count FROM orders WHERE status = "Confirming"');
-    const completedCount = await query.get('SELECT COUNT(*) as count FROM orders WHERE status = "Completed"');
-    const canceledCount = await query.get('SELECT COUNT(*) as count FROM orders WHERE status = "Canceled"');
+    const data = await fetchLiveDataset();
+    const { orders, txns, users, products } = data;
 
-    // 1. Calculate withdrawals
-    const txns = await query.all('SELECT amount, type FROM transactions WHERE type = "Withdraw"');
-    const totalWithdrawals = txns.filter(t => t.amount < 0).reduce((sum, t) => sum + Math.abs(t.amount), 0);
+    let totalDeposits = 0;
+    let watchpayVolume = 0;
+    let p2pVolume = 0;
+    let completedOrders = 0;
+    let pendingOrders = 0;
+    let canceledOrders = 0;
 
-    // 2. Active plans breakdown
-    const products = await query.all('SELECT * FROM products');
-    const completedOrders = await query.all('SELECT * FROM orders WHERE status = "Completed"');
-    const activePlansBreakdown = products.map(p => {
-      const matchingOrders = completedOrders.filter(o => Math.abs(o.amount - p.amount) < 0.01);
-      return {
-        id: p.id,
-        name: p.name,
-        amount: p.amount,
-        type: p.type,
-        count: matchingOrders.length,
-        totalValue: matchingOrders.reduce((sum, o) => sum + o.amount, 0)
-      };
+    const completedList = [];
+    const depositsByDay = new Map();
+    const withdrawalsByDay = new Map();
+
+    for (const o of orders) {
+      const st = normStatus(o.status);
+      const amt = Number(o.actual_amount > 0 ? o.actual_amount : o.amount) || 0;
+      const dKey = toDateKey(o.created_at);
+
+      if (COMPLETED_STATUSES.has(st)) {
+        totalDeposits += amt;
+        completedOrders++;
+        completedList.push(o);
+        if (String(o.gateway || '').toLowerCase() === 'watchpay') watchpayVolume += amt;
+        else p2pVolume += amt;
+        if (dKey) depositsByDay.set(dKey, (depositsByDay.get(dKey) || 0) + amt);
+      } else if (PENDING_STATUSES.has(st)) {
+        pendingOrders++;
+      } else if (FAILED_STATUSES.has(st)) {
+        canceledOrders++;
+      }
+    }
+
+    let totalWithdrawals = 0;
+    for (const t of txns) {
+      if (String(t.type || '').toLowerCase() === 'withdraw' && Number(t.amount) < 0) {
+        const amt = Math.abs(Number(t.amount) || 0);
+        totalWithdrawals += amt;
+        const dKey = toDateKey(t.created_at);
+        if (dKey) withdrawalsByDay.set(dKey, (withdrawalsByDay.get(dKey) || 0) + amt);
+      }
+    }
+
+    const activePlansBreakdown = (products || []).map(p => {
+      let count = 0;
+      let totalValue = 0;
+      for (const o of completedList) {
+        if (Math.abs((Number(o.amount) || 0) - (Number(p.amount) || 0)) < 0.01) {
+          count++;
+          totalValue += Number(o.amount) || 0;
+        }
+      }
+      return { id: p.id, name: p.name, amount: p.amount, type: p.type, count, totalValue };
     });
 
-    // 3. Generate 7-day chart data
     const chartData = [];
-    const allOrders = await query.all('SELECT amount, status, created_at FROM orders');
-    const allTxns = await query.all('SELECT amount, type, created_at FROM transactions WHERE type = "Withdraw"');
-    
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const dateString = d.toISOString().split('T')[0];
       const label = d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
-      
-      const dayDeposits = allOrders.filter(o => {
-        if (o.status !== 'Completed') return false;
-        return o.created_at && o.created_at.startsWith(dateString);
-      }).reduce((sum, o) => sum + o.amount, 0);
-      
-      const dayWithdrawals = allTxns.filter(t => {
-        return t.amount < 0 && t.created_at && t.created_at.startsWith(dateString);
-      }).reduce((sum, t) => sum + Math.abs(t.amount), 0);
-      
       chartData.push({
         date: label,
-        deposits: dayDeposits,
-        withdrawals: dayWithdrawals
+        deposits: Number((depositsByDay.get(dateString) || 0).toFixed(2)),
+        withdrawals: Number((withdrawalsByDay.get(dateString) || 0).toFixed(2))
       });
     }
 
     return res.status(200).json({
       success: true,
+      source: data.source,
+      queryMs: data.queryMs,
       stats: {
-        totalUsers: userCount?.count || 0,
-        totalVolume: depositVolume?.sum || 0,
-        totalDeposits: depositVolume?.sum || 0,
+        totalUsers: users.length,
+        totalVolume: totalDeposits,
+        totalDeposits,
+        watchpayVolume,
+        p2pVolume,
         totalWithdrawals,
-        totalActivePlans: depositVolume?.sum || 0,
-        pendingOrders: pendingCount?.count || 0,
-        completedOrders: completedCount?.count || 0,
-        canceledOrders: canceledCount?.count || 0,
+        netCashflow: totalDeposits - totalWithdrawals,
+        totalActivePlans: totalDeposits,
+        pendingOrders,
+        completedOrders,
+        canceledOrders,
         activePlansBreakdown,
         chartData
       }
@@ -150,39 +239,78 @@ exports.getDashboardStats = async (req, res) => {
 
 exports.getUsersList = async (req, res) => {
   try {
-    const users = await query.all('SELECT id, uid, username, mobile, inr_balance, bcoin_balance, total_earnings, today_profit, is_blocked, created_at FROM users ORDER BY id DESC');
-    
-    // 1. Fetch total withdrawals for all users
-    const withdrawals = await query.all('SELECT user_id, amount FROM transactions WHERE type = "Withdraw"');
-    const withdrawalMap = {};
-    withdrawals.forEach(w => {
-      withdrawalMap[w.user_id] = (withdrawalMap[w.user_id] || 0) + Math.abs(w.amount || 0);
-    });
+    const start = Date.now();
+    let users = [];
+    let withdrawals = [];
+    let bankAccounts = [];
+    let source = 'local';
 
-    // 2. Fetch bank accounts for all users
-    const bankAccounts = await query.all('SELECT * FROM bank_accounts');
-    const bankMap = {};
-    bankAccounts.forEach(acc => {
-      if (acc.status === 'Active' || !bankMap[acc.user_id]) {
-        bankMap[acc.user_id] = {
+    if (isMysqlConnected() && getPool()) {
+      source = 'mysql';
+      const pool = getPool();
+      const [uRes, wRes, bRes] = await Promise.all([
+        pool.query('SELECT * FROM `users` ORDER BY id DESC'),
+        pool.query("SELECT user_id, amount FROM `transactions` WHERE LOWER(type) = 'withdraw' AND amount < 0"),
+        pool.query('SELECT user_id, bank_name, account_holder, account_number, ifsc_code, upi_id, status FROM `bank_accounts`')
+      ]);
+      users = uRes[0].map(parseExtra);
+      withdrawals = wRes[0];
+      bankAccounts = bRes[0];
+    } else {
+      const [uRes, wRes, bRes] = await Promise.all([
+        query.all('SELECT id, uid, username, mobile, inr_balance, bcoin_balance, total_earnings, today_profit, is_blocked, is_red_flagged, created_at FROM users ORDER BY id DESC'),
+        query.all('SELECT user_id, amount FROM transactions WHERE type = "Withdraw"'),
+        query.all('SELECT * FROM bank_accounts')
+      ]);
+      users = uRes || [];
+      withdrawals = wRes || [];
+      bankAccounts = bRes || [];
+    }
+
+    const withdrawalMap = new Map();
+    for (const w of withdrawals) {
+      const uid = String(w.user_id);
+      withdrawalMap.set(uid, (withdrawalMap.get(uid) || 0) + Math.abs(Number(w.amount) || 0));
+    }
+
+    const bankMap = new Map();
+    for (const acc of bankAccounts) {
+      const uid = String(acc.user_id);
+      if (acc.status === 'Active' || !bankMap.has(uid)) {
+        bankMap.set(uid, {
           bank_name: acc.bank_name,
           account_holder: acc.account_holder,
           account_number: acc.account_number,
-          ifsc_code: acc.ifsc_code
-        };
+          ifsc_code: acc.ifsc_code,
+          upi_id: acc.upi_id
+        });
       }
-    });
+    }
 
-    // Enrich users with total_withdrawals and bank_details
-    users.forEach(u => {
-      u.total_withdrawals = withdrawalMap[u.id] || 0;
-      u.bank_details = bankMap[u.id] || null;
-      u.is_blocked = u.is_blocked || false;
+    const sanitized = users.map(u => {
+      const uid = String(u.id);
+      return {
+        id: u.id,
+        uid: u.uid,
+        username: u.username,
+        mobile: u.mobile,
+        inr_balance: Number(u.inr_balance || 0),
+        bcoin_balance: Number(u.bcoin_balance || 0),
+        total_earnings: Number(u.total_earnings || 0),
+        today_profit: Number(u.today_profit || 0),
+        is_blocked: Boolean(u.is_blocked),
+        is_red_flagged: Boolean(u.is_red_flagged),
+        created_at: u.created_at,
+        total_withdrawals: Number((withdrawalMap.get(uid) || 0).toFixed(2)),
+        bank_details: bankMap.get(uid) || null
+      };
     });
 
     return res.status(200).json({
       success: true,
-      users
+      source,
+      queryMs: Date.now() - start,
+      users: sanitized
     });
   } catch (error) {
     console.error('Error fetching user list:', error);
@@ -204,7 +332,6 @@ exports.toggleUserBlock = async (req, res) => {
     user.is_blocked = newBlockedState;
     saveDb();
 
-    // Update SQLite database to keep SQLite & dbData in sync
     await query.run('UPDATE users SET is_blocked = ? WHERE id = ?', [newBlockedState ? 1 : 0, id]);
 
     return res.status(200).json({
@@ -253,355 +380,325 @@ exports.toggleUserRedFlag = async (req, res) => {
 
 exports.getReportsData = async (req, res) => {
   try {
-    const { loadDb, dbData } = require('../db');
-    loadDb();
+    const data = await fetchLiveDataset();
+    const { orders: allOrders, txns: allTxns, users: allUsers, source, queryMs } = data;
 
-    const type = req.query.type || 'daily';
+    const type = String(req.query.type || 'monthly').toLowerCase();
     const requestedDate = req.query.date || new Date().toISOString().split('T')[0];
     const requestedMonth = req.query.month || (req.query.date ? req.query.date.substring(0, 7) : new Date().toISOString().substring(0, 7));
 
-    const allOrders = dbData.orders || [];
-    const allTxns = dbData.transactions || [];
-    const allUsers = dbData.users || [];
-
-    const userMap = {};
-    allUsers.forEach(u => {
-      userMap[u.id] = { uid: u.uid, mobile: u.mobile, username: u.username };
-    });
-
-    // 1. Build chronological completed order history to determine deposit sequence (1st = FTD, 2+ = Recurring)
-    const completedOrders = allOrders
-      .filter(o => o.status === 'Completed' && o.created_at)
-      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-
-    const userOrderSequence = {};
-    const orderMetaMap = {};
-
-    for (const o of completedOrders) {
-      const uId = String(o.user_id || o.user_uid || '');
-      if (!userOrderSequence[uId]) {
-        userOrderSequence[uId] = 0;
-      }
-      userOrderSequence[uId]++;
-      const seq = userOrderSequence[uId];
-      const orderKey = String(o.id || o.order_id || '');
-      orderMetaMap[orderKey] = {
-        sequence: seq,
-        isRecurring: seq > 1
-      };
+    // O(1) user lookup map
+    const userMap = new Map();
+    for (const u of allUsers) {
+      userMap.set(String(u.id), {
+        uid: u.uid || 'N/A',
+        mobile: u.mobile || 'N/A',
+        username: u.username || 'User'
+      });
     }
 
-    for (const o of completedOrders) {
-      const uId = String(o.user_id || o.user_uid || '');
-      const orderKey = String(o.id || o.order_id || '');
-      if (orderMetaMap[orderKey]) {
-        orderMetaMap[orderKey].userTotalCompleted = userOrderSequence[uId] || 1;
-      }
+    // Build chronological deposit sequence (1st = FTD, 2+ = Recurring) across ALL completed statuses
+    const allCompletedSorted = allOrders
+      .filter(o => COMPLETED_STATUSES.has(normStatus(o.status)))
+      .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+
+    const userOrderCount = new Map();
+    const orderMetaMap = new Map();
+    for (const o of allCompletedSorted) {
+      const uId = String(o.user_id || '');
+      const seq = (userOrderCount.get(uId) || 0) + 1;
+      userOrderCount.set(uId, seq);
+      orderMetaMap.set(String(o.id || o.order_id), { sequence: seq, isRecurring: seq > 1 });
     }
 
-    // Helper to compute deposit volume, recurring metrics, and retention rate for a set of completed deposit orders
-    const computeDepositMetrics = (ordersList) => {
-      const total = ordersList.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
-      const count = ordersList.length;
+    // Period filter predicate
+    const inPeriod = (dateKey) => {
+      if (type === 'all') return true;
+      if (!dateKey) return false;
+      if (type === 'daily') return dateKey === requestedDate;
+      if (type === 'weekly') {
+        const anchor = new Date(requestedDate);
+        const start = new Date(anchor);
+        start.setDate(anchor.getDate() - 6);
+        const sKey = start.toISOString().split('T')[0];
+        return dateKey >= sKey && dateKey <= requestedDate;
+      }
+      return dateKey.startsWith(requestedMonth);
+    };
 
-      let recurringAmt = 0;
-      let recurringCnt = 0;
-      let ftdAmt = 0;
-      let ftdCnt = 0;
+    const periodCompleted = [];
+    const periodWithdrawals = [];
+    const periodUsers = [];
+    const dayMap = new Map();
 
-      const depositorsSet = new Set();
-      const recurringUsersSet = new Set();
-      const ftdUsersSet = new Set();
+    const ensureDay = (dKey) => {
+      if (!dayMap.has(dKey)) {
+        dayMap.set(dKey, {
+          date: dKey,
+          deposits: 0,
+          watchpayDeposits: 0,
+          p2pDeposits: 0,
+          depositCount: 0,
+          pendingCount: 0,
+          failedCount: 0,
+          recurringDeposits: 0,
+          recurringDepositCount: 0,
+          depositors: new Set(),
+          recurringUsers: new Set(),
+          withdrawals: 0,
+          withdrawalCount: 0,
+          newUsers: 0
+        });
+      }
+      return dayMap.get(dKey);
+    };
 
-      for (const o of ordersList) {
-        const amt = Number(o.amount) || 0;
-        const orderKey = String(o.id || o.order_id || '');
-        const meta = orderMetaMap[orderKey] || { sequence: 1, isRecurring: false, userTotalCompleted: 1 };
-        const uId = String(o.user_id || o.user_uid || '');
+    let totalDeposits = 0;
+    let watchpayDeposits = 0;
+    let watchpayCount = 0;
+    let p2pDeposits = 0;
+    let p2pCount = 0;
+    let pendingCount = 0;
+    let pendingVolume = 0;
+    let failedCount = 0;
+    let failedVolume = 0;
+    let recurringDeposits = 0;
+    let recurringDepositCount = 0;
+    let ftdDeposits = 0;
+    let ftdDepositCount = 0;
 
+    const depositorsSet = new Set();
+    const recurringUsersSet = new Set();
+    const userTotalsMap = new Map();
+
+    const slabs = [
+      { key: 'under_1k', label: '₹100 – ₹999', count: 0, volume: 0 },
+      { key: '1k_5k', label: '₹1,000 – ₹4,999', count: 0, volume: 0 },
+      { key: '5k_20k', label: '₹5,000 – ₹19,999', count: 0, volume: 0 },
+      { key: '20k_plus', label: '₹20,000+', count: 0, volume: 0 }
+    ];
+
+    for (const o of allOrders) {
+      const dKey = toDateKey(o.created_at);
+      if (!inPeriod(dKey)) continue;
+
+      const st = normStatus(o.status);
+      const amt = Number(o.actual_amount > 0 ? o.actual_amount : o.amount) || 0;
+      const day = dKey ? ensureDay(dKey) : null;
+
+      if (COMPLETED_STATUSES.has(st)) {
+        totalDeposits += amt;
+        periodCompleted.push(o);
+        const isWp = String(o.gateway || '').toLowerCase() === 'watchpay';
+        if (isWp) {
+          watchpayDeposits += amt;
+          watchpayCount++;
+          if (day) day.watchpayDeposits += amt;
+        } else {
+          p2pDeposits += amt;
+          p2pCount++;
+          if (day) day.p2pDeposits += amt;
+        }
+
+        const uId = String(o.user_id || '');
+        const meta = orderMetaMap.get(String(o.id || o.order_id)) || { sequence: 1, isRecurring: false };
         depositorsSet.add(uId);
 
         if (meta.isRecurring) {
-          recurringAmt += amt;
-          recurringCnt++;
+          recurringDeposits += amt;
+          recurringDepositCount++;
           recurringUsersSet.add(uId);
+          if (day) {
+            day.recurringDeposits += amt;
+            day.recurringDepositCount++;
+            day.recurringUsers.add(uId);
+          }
         } else {
-          ftdAmt += amt;
-          ftdCnt++;
-          ftdUsersSet.add(uId);
+          ftdDeposits += amt;
+          ftdDepositCount++;
         }
+
+        if (day) {
+          day.deposits += amt;
+          day.depositCount++;
+          day.depositors.add(uId);
+        }
+
+        // Leaderboard accumulation
+        const cur = userTotalsMap.get(uId) || { user_id: uId, orders: 0, volume: 0 };
+        cur.orders++;
+        cur.volume += amt;
+        userTotalsMap.set(uId, cur);
+
+        // Slab distribution
+        if (amt < 1000) { slabs[0].count++; slabs[0].volume += amt; }
+        else if (amt < 5000) { slabs[1].count++; slabs[1].volume += amt; }
+        else if (amt < 20000) { slabs[2].count++; slabs[2].volume += amt; }
+        else { slabs[3].count++; slabs[3].volume += amt; }
+      } else if (PENDING_STATUSES.has(st)) {
+        pendingCount++;
+        pendingVolume += amt;
+        if (day) day.pendingCount++;
+      } else if (FAILED_STATUSES.has(st)) {
+        failedCount++;
+        failedVolume += amt;
+        if (day) day.failedCount++;
       }
+    }
 
-      const uniqueDepositors = depositorsSet.size;
-      const uniqueRecurringUsers = recurringUsersSet.size;
-      const uniqueFtdUsers = ftdUsersSet.size;
+    let totalWithdrawals = 0;
+    let withdrawalCount = 0;
+    for (const t of allTxns) {
+      if (String(t.type || '').toLowerCase() !== 'withdraw' || Number(t.amount) >= 0) continue;
+      const dKey = toDateKey(t.created_at);
+      if (!inPeriod(dKey)) continue;
+      const amt = Math.abs(Number(t.amount) || 0);
+      totalWithdrawals += amt;
+      withdrawalCount++;
+      periodWithdrawals.push(t);
+      if (dKey) {
+        const day = ensureDay(dKey);
+        day.withdrawals += amt;
+        day.withdrawalCount++;
+      }
+    }
 
-      const recurringDepositPct = total > 0 ? Number(((recurringAmt / total) * 100).toFixed(1)) : 0;
-      const ftdDepositPct = total > 0 ? Number(((ftdAmt / total) * 100).toFixed(1)) : 0;
-      const retentionRate = uniqueDepositors > 0 ? Number(((uniqueRecurringUsers / uniqueDepositors) * 100).toFixed(1)) : 0;
+    let newUsersCount = 0;
+    for (const u of allUsers) {
+      const dKey = toDateKey(u.created_at);
+      if (!inPeriod(dKey)) continue;
+      newUsersCount++;
+      periodUsers.push(u);
+      if (dKey) ensureDay(dKey).newUsers++;
+    }
 
-      return {
-        totalDeposits: total,
-        depositCount: count,
-        recurringDeposits: recurringAmt,
-        recurringDepositCount: recurringCnt,
-        recurringDepositPct,
-        ftdDeposits: ftdAmt,
-        ftdDepositCount: ftdCnt,
-        ftdDepositPct,
-        uniqueDepositors,
-        uniqueRecurringUsers,
-        uniqueFtdUsers,
-        retentionRate
-      };
-    };
+    const depositCount = periodCompleted.length;
+    const uniqueDepositors = depositorsSet.size;
+    const uniqueRecurringUsers = recurringUsersSet.size;
+    const avgOrderValue = depositCount > 0 ? Number((totalDeposits / depositCount).toFixed(2)) : 0;
+    const recurringDepositPct = totalDeposits > 0 ? Number(((recurringDeposits / totalDeposits) * 100).toFixed(1)) : 0;
+    const ftdDepositPct = totalDeposits > 0 ? Number(((ftdDeposits / totalDeposits) * 100).toFixed(1)) : 0;
+    const retentionRate = uniqueDepositors > 0 ? Number(((uniqueRecurringUsers / uniqueDepositors) * 100).toFixed(1)) : 0;
+    const netCashflow = Number((totalDeposits - totalWithdrawals).toFixed(2));
 
-    if (type === 'daily') {
-      // 1. Completed Deposits on this date
-      const dayDeposits = allOrders.filter(o => 
-        o.status === 'Completed' && 
-        o.created_at && 
-        o.created_at.startsWith(requestedDate)
-      );
+    const dailyBreakdown = Array.from(dayMap.values())
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map(d => ({
+        date: d.date,
+        day: new Date(d.date).toLocaleDateString('en-US', { weekday: 'short' }),
+        deposits: Number(d.deposits.toFixed(2)),
+        watchpayDeposits: Number(d.watchpayDeposits.toFixed(2)),
+        p2pDeposits: Number(d.p2pDeposits.toFixed(2)),
+        depositCount: d.depositCount,
+        pendingCount: d.pendingCount,
+        failedCount: d.failedCount,
+        recurringDeposits: Number(d.recurringDeposits.toFixed(2)),
+        recurringDepositCount: d.recurringDepositCount,
+        recurringDepositPct: d.deposits > 0 ? Number(((d.recurringDeposits / d.deposits) * 100).toFixed(1)) : 0,
+        retentionRate: d.depositors.size > 0 ? Number(((d.recurringUsers.size / d.depositors.size) * 100).toFixed(1)) : 0,
+        withdrawals: Number(d.withdrawals.toFixed(2)),
+        withdrawalCount: d.withdrawalCount,
+        netCashflow: Number((d.deposits - d.withdrawals).toFixed(2)),
+        newUsers: d.newUsers
+      }));
 
-      const depMetrics = computeDepositMetrics(dayDeposits);
-
-      // 2. Withdrawals on this date (type === 'Withdraw' and amount < 0)
-      const dayWithdrawals = allTxns.filter(t => 
-        t.type === 'Withdraw' && 
-        Number(t.amount) < 0 && 
-        t.created_at && 
-        t.created_at.startsWith(requestedDate)
-      );
-
-      const totalWithdrawals = dayWithdrawals.reduce((sum, t) => sum + Math.abs(Number(t.amount) || 0), 0);
-      const withdrawalCount = dayWithdrawals.length;
-
-      // 3. New Users registered on this date
-      const dayUsers = allUsers.filter(u => 
-        u.created_at && 
-        u.created_at.startsWith(requestedDate)
-      );
-      const newUsersCount = dayUsers.length;
-
-      // 4. Net Cashflow
-      const netCashflow = depMetrics.totalDeposits - totalWithdrawals;
-
-      // 5. Itemized lists
-      const enrichedDeposits = dayDeposits.map(o => {
-        const orderKey = String(o.id || o.order_id || '');
-        const meta = orderMetaMap[orderKey] || { sequence: 1, isRecurring: false, userTotalCompleted: 1 };
+    const topDepositors = Array.from(userTotalsMap.values())
+      .sort((a, b) => b.volume - a.volume)
+      .slice(0, 10)
+      .map(row => {
+        const u = userMap.get(row.user_id) || { uid: 'N/A', mobile: 'N/A', username: 'User' };
         return {
-          id: o.id,
-          order_id: o.order_id,
-          user_id: o.user_id,
-          user_uid: o.user_uid || (userMap[o.user_id]?.uid) || 'N/A',
-          user_mobile: o.user_mobile || (userMap[o.user_id]?.mobile) || 'N/A',
-          amount: Number(o.amount) || 0,
-          utr: o.utr || 'N/A',
-          status: o.status,
-          is_recurring: meta.isRecurring,
-          deposit_sequence: meta.sequence,
-          user_total_deposits: meta.userTotalCompleted,
-          created_at: o.created_at
+          user_id: row.user_id,
+          uid: u.uid,
+          mobile: u.mobile,
+          username: u.username,
+          orders: row.orders,
+          volume: Number(row.volume.toFixed(2))
         };
       });
 
-      const enrichedWithdrawals = dayWithdrawals.map(t => ({
+    const drilldownDeposits = periodCompleted.slice(0, 200).map(o => {
+      const u = userMap.get(String(o.user_id)) || { uid: 'N/A', mobile: 'N/A' };
+      const meta = orderMetaMap.get(String(o.id || o.order_id)) || { sequence: 1, isRecurring: false };
+      return {
+        id: o.id,
+        order_id: o.order_id || o.merchant_order_id,
+        user_uid: u.uid,
+        user_mobile: u.mobile,
+        amount: Number(o.actual_amount > 0 ? o.actual_amount : o.amount) || 0,
+        gateway: String(o.gateway || 'p2p').toUpperCase(),
+        utr: o.utr || 'N/A',
+        status: o.status,
+        is_recurring: meta.isRecurring,
+        created_at: o.created_at
+      };
+    });
+
+    const drilldownWithdrawals = periodWithdrawals.slice(0, 200).map(t => {
+      const u = userMap.get(String(t.user_id)) || { uid: 'N/A', mobile: 'N/A' };
+      return {
         id: t.id,
-        user_id: t.user_id,
-        user_uid: (userMap[t.user_id]?.uid) || 'N/A',
-        user_mobile: (userMap[t.user_id]?.mobile) || 'N/A',
+        user_uid: u.uid,
+        user_mobile: u.mobile,
         amount: Math.abs(Number(t.amount) || 0),
         description: t.description || 'Withdrawal Debit',
         created_at: t.created_at
-      }));
+      };
+    });
 
-      const enrichedUsers = dayUsers.map(u => ({
-        id: u.id,
-        uid: u.uid,
-        mobile: u.mobile,
-        username: u.username || 'User',
-        inr_balance: u.inr_balance || 0,
-        bcoin_balance: u.bcoin_balance || 0,
-        created_at: u.created_at
-      }));
+    const drilldownUsers = periodUsers.slice(0, 200).map(u => ({
+      id: u.id,
+      uid: u.uid,
+      mobile: u.mobile,
+      username: u.username || 'User',
+      bcoin_balance: Number(u.bcoin_balance || 0),
+      created_at: u.created_at
+    }));
 
-      return res.status(200).json({
-        success: true,
-        type: 'daily',
-        date: requestedDate,
-        summary: {
-          ...depMetrics,
-          totalWithdrawals,
-          withdrawalCount,
-          netCashflow,
-          newUsersCount
-        },
-        drilldown: {
-          deposits: enrichedDeposits,
-          withdrawals: enrichedWithdrawals,
-          newUsers: enrichedUsers
-        }
-      });
-    } else if (type === 'weekly') {
-      // Weekly Report (Past 7 days up to requestedDate)
-      const anchor = new Date(requestedDate);
-      const daysList = [];
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(anchor);
-        d.setDate(anchor.getDate() - i);
-        daysList.push(d.toISOString().split('T')[0]);
+    return res.status(200).json({
+      success: true,
+      source,
+      queryMs,
+      type,
+      date: requestedDate,
+      month: requestedMonth,
+      summary: {
+        totalDeposits: Number(totalDeposits.toFixed(2)),
+        depositCount,
+        avgOrderValue,
+        watchpayDeposits: Number(watchpayDeposits.toFixed(2)),
+        watchpayCount,
+        p2pDeposits: Number(p2pDeposits.toFixed(2)),
+        p2pCount,
+        pendingCount,
+        pendingVolume: Number(pendingVolume.toFixed(2)),
+        failedCount,
+        failedVolume: Number(failedVolume.toFixed(2)),
+        recurringDeposits: Number(recurringDeposits.toFixed(2)),
+        recurringDepositCount,
+        recurringDepositPct,
+        ftdDeposits: Number(ftdDeposits.toFixed(2)),
+        ftdDepositCount,
+        ftdDepositPct,
+        uniqueDepositors,
+        uniqueRecurringUsers,
+        retentionRate,
+        totalWithdrawals: Number(totalWithdrawals.toFixed(2)),
+        withdrawalCount,
+        netCashflow,
+        newUsersCount
+      },
+      slabs,
+      topDepositors,
+      dailyBreakdown,
+      drilldown: {
+        deposits: drilldownDeposits,
+        withdrawals: drilldownWithdrawals,
+        newUsers: drilldownUsers
       }
-
-      const dailyBreakdown = [];
-      const allPeriodDeposits = [];
-      let totalWithdrawals = 0;
-      let withdrawalCount = 0;
-      let newUsersCount = 0;
-
-      for (const dKey of daysList) {
-        const dDeps = allOrders.filter(o => 
-          o.status === 'Completed' && 
-          o.created_at && 
-          o.created_at.startsWith(dKey)
-        );
-        allPeriodDeposits.push(...dDeps);
-        const depMetrics = computeDepositMetrics(dDeps);
-
-        const dWiths = allTxns.filter(t => 
-          t.type === 'Withdraw' && 
-          Number(t.amount) < 0 && 
-          t.created_at && 
-          t.created_at.startsWith(dKey)
-        );
-        const dWithsSum = dWiths.reduce((sum, t) => sum + Math.abs(Number(t.amount) || 0), 0);
-        const dWithsCnt = dWiths.length;
-
-        const dUsers = allUsers.filter(u => 
-          u.created_at && 
-          u.created_at.startsWith(dKey)
-        );
-        const dUsersCnt = dUsers.length;
-
-        totalWithdrawals += dWithsSum;
-        withdrawalCount += dWithsCnt;
-        newUsersCount += dUsersCnt;
-
-        const dayName = new Date(dKey).toLocaleDateString('en-US', { weekday: 'short' });
-
-        dailyBreakdown.push({
-          date: dKey,
-          day: dayName,
-          deposits: depMetrics.totalDeposits,
-          depositCount: depMetrics.depositCount,
-          recurringDeposits: depMetrics.recurringDeposits,
-          recurringDepositCount: depMetrics.recurringDepositCount,
-          recurringDepositPct: depMetrics.recurringDepositPct,
-          retentionRate: depMetrics.retentionRate,
-          withdrawals: dWithsSum,
-          withdrawalCount: dWithsCnt,
-          netCashflow: depMetrics.totalDeposits - dWithsSum,
-          newUsers: dUsersCnt
-        });
-      }
-
-      const totalPeriodMetrics = computeDepositMetrics(allPeriodDeposits);
-      const netCashflow = totalPeriodMetrics.totalDeposits - totalWithdrawals;
-
-      return res.status(200).json({
-        success: true,
-        type: 'weekly',
-        startDate: daysList[0],
-        endDate: daysList[daysList.length - 1],
-        summary: {
-          ...totalPeriodMetrics,
-          totalWithdrawals,
-          withdrawalCount,
-          netCashflow,
-          newUsersCount
-        },
-        dailyBreakdown
-      });
-    } else {
-      // Monthly Report
-      const monthPrefix = requestedMonth;
-      const [year, month] = monthPrefix.split('-').map(Number);
-      const daysInMonth = new Date(year, month, 0).getDate();
-
-      const dailyBreakdown = [];
-      const allMonthDeposits = [];
-      let totalWithdrawals = 0;
-      let withdrawalCount = 0;
-      let newUsersCount = 0;
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dayStr = day < 10 ? `0${day}` : `${day}`;
-        const dateKey = `${monthPrefix}-${dayStr}`;
-
-        const dDeps = allOrders.filter(o => 
-          o.status === 'Completed' && 
-          o.created_at && 
-          o.created_at.startsWith(dateKey)
-        );
-        allMonthDeposits.push(...dDeps);
-        const depMetrics = computeDepositMetrics(dDeps);
-
-        const dWiths = allTxns.filter(t => 
-          t.type === 'Withdraw' && 
-          Number(t.amount) < 0 && 
-          t.created_at && 
-          t.created_at.startsWith(dateKey)
-        );
-        const dWithsSum = dWiths.reduce((sum, t) => sum + Math.abs(Number(t.amount) || 0), 0);
-        const dWithsCnt = dWiths.length;
-
-        const dUsers = allUsers.filter(u => 
-          u.created_at && 
-          u.created_at.startsWith(dateKey)
-        );
-        const dUsersCnt = dUsers.length;
-
-        totalWithdrawals += dWithsSum;
-        withdrawalCount += dWithsCnt;
-        newUsersCount += dUsersCnt;
-
-        dailyBreakdown.push({
-          date: dateKey,
-          day: day,
-          deposits: depMetrics.totalDeposits,
-          depositCount: depMetrics.depositCount,
-          recurringDeposits: depMetrics.recurringDeposits,
-          recurringDepositCount: depMetrics.recurringDepositCount,
-          recurringDepositPct: depMetrics.recurringDepositPct,
-          retentionRate: depMetrics.retentionRate,
-          withdrawals: dWithsSum,
-          withdrawalCount: dWithsCnt,
-          netCashflow: depMetrics.totalDeposits - dWithsSum,
-          newUsers: dUsersCnt
-        });
-      }
-
-      const totalMonthMetrics = computeDepositMetrics(allMonthDeposits);
-      const netCashflow = totalMonthMetrics.totalDeposits - totalWithdrawals;
-
-      return res.status(200).json({
-        success: true,
-        type: 'monthly',
-        month: monthPrefix,
-        summary: {
-          ...totalMonthMetrics,
-          totalWithdrawals,
-          withdrawalCount,
-          netCashflow,
-          newUsersCount
-        },
-        dailyBreakdown
-      });
-    }
+    });
   } catch (error) {
     console.error('Error generating reports:', error);
     return res.status(500).json({ error: 'Internal server error while building financial reports.' });
   }
 };
-
