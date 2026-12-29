@@ -251,11 +251,11 @@ exports.getUsersList = async (req, res) => {
       const [uRes, wRes, bRes] = await Promise.all([
         pool.query('SELECT * FROM `users` ORDER BY id DESC'),
         pool.query("SELECT user_id, amount FROM `transactions` WHERE LOWER(type) = 'withdraw' AND amount < 0"),
-        pool.query('SELECT user_id, bank_name, account_holder, account_number, ifsc_code, upi_id, status FROM `bank_accounts`')
+        pool.query('SELECT * FROM `bank_accounts`')
       ]);
       users = uRes[0].map(parseExtra);
       withdrawals = wRes[0];
-      bankAccounts = bRes[0];
+      bankAccounts = bRes[0].map(parseExtra);
     } else {
       const [uRes, wRes, bRes] = await Promise.all([
         query.all('SELECT id, uid, username, mobile, inr_balance, bcoin_balance, total_earnings, today_profit, is_blocked, is_red_flagged, created_at FROM users ORDER BY id DESC'),
@@ -355,14 +355,45 @@ exports.toggleUserRedFlag = async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const newFlagState = !Boolean(user.is_red_flagged);
-    user.is_red_flagged = newFlagState;
-    saveDb();
-
-    try {
-      await query.run('UPDATE users SET is_red_flagged = ? WHERE id = ?', [newFlagState ? 1 : 0, id]);
-    } catch (e) {
-      // Safe fallback when MySQL stores extra user flags in JSON
+    let newFlagState = !Boolean(user.is_red_flagged);
+    // Persist IMMEDIATELY in MySQL (read current state from MySQL first when connected)
+    if (isMysqlConnected() && getPool()) {
+      const pool = getPool();
+      const [[row]] = await pool.query('SELECT * FROM `users` WHERE id = ?', [id]);
+      if (row) {
+        const parsedRow = parseExtra(row);
+        newFlagState = !Boolean(parsedRow.is_red_flagged);
+      }
+      user.is_red_flagged = newFlagState;
+      saveDb();
+      try {
+        await pool.query(
+          "UPDATE `users` SET extra_json = JSON_SET(COALESCE(extra_json, JSON_OBJECT()), '$.is_red_flagged', CAST(? AS JSON)) WHERE id = ?",
+          [newFlagState ? 'true' : 'false', id]
+        );
+      } catch (e) {
+        console.warn('[RedFlag] JSON_SET fallback:', e.message);
+        try {
+          const [[eRow]] = await pool.query('SELECT extra_json FROM `users` WHERE id = ?', [id]);
+          let extra = {};
+          if (eRow && eRow.extra_json) {
+            extra = typeof eRow.extra_json === 'string' ? JSON.parse(eRow.extra_json) : eRow.extra_json;
+          }
+          extra.is_red_flagged = newFlagState;
+          await pool.query('UPDATE `users` SET extra_json = ? WHERE id = ?', [JSON.stringify(extra), id]);
+        } catch (e2) {
+          console.error('[RedFlag] MySQL update failed:', e2.message);
+        }
+      }
+      try {
+        await pool.query('UPDATE `users` SET is_red_flagged = ? WHERE id = ?', [newFlagState ? 1 : 0, id]);
+      } catch {}
+    } else {
+      user.is_red_flagged = newFlagState;
+      saveDb();
+      try {
+        await query.run('UPDATE users SET is_red_flagged = ? WHERE id = ?', [newFlagState ? 1 : 0, id]);
+      } catch {}
     }
 
     return res.status(200).json({
