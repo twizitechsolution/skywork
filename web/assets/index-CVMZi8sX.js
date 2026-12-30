@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798660000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798661000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798660000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798661000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,7 +14562,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798660000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798661000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `sw1`,
@@ -17251,23 +17251,30 @@ var Lo = _o(`LocalNotifications`, {
             }), (0, G.jsxs)(`div`, {
               className: `flex-1`,
               children: [(0, G.jsx)(`div`, {
-                className: `text-base font-semibold`,
-                children: n?.username || `SkyWork_User`
+                style: { display: `flex`, alignItems: `center`, gap: `7px` },
+                children: [
+                  (0, G.jsx)(`span`, { className: `text-base font-semibold`, style: { letterSpacing: `-0.01em` }, children: n?.username || `SkyWork_User` }),
+                  (0, G.jsx)(`button`, {
+                    type: `button`,
+                    onClick: () => { u(n?.username || ``), c(!0) },
+                    title: `Edit Name`,
+                    style: { width: `22px`, height: `22px`, borderRadius: `999px`, border: `1px solid rgba(255,255,255,0.28)`, background: `rgba(255,255,255,0.14)`, color: `#ffffff`, display: `inline-flex`, alignItems: `center`, justifyContent: `center`, cursor: `pointer`, padding: 0, flexShrink: 0 },
+                    children: (0, G.jsx)(`i`, { className: `fas fa-pen`, style: { fontSize: `9px` } })
+                  })
+                ]
               }), (0, G.jsxs)(`div`, {
-                className: `text-xs text-gray-400 mt-0.5`,
+                style: { fontSize: `11.5px`, color: `#94a3b8`, marginTop: `4px`, fontWeight: 600, letterSpacing: `0.02em` },
                 children: [`UID: `, n?.uid || `M118248`]
-              }), (0, G.jsxs)(`div`, {
-                style: { marginTop: `5px`, display: `inline-flex`, alignItems: `center`, gap: `5px`, padding: `2px 10px`, borderRadius: `999px`, fontSize: `10px`, fontWeight: 800, letterSpacing: `0.03em`, background: (n?.account_type === `vip`) ? `linear-gradient(135deg, #f59e0b 0%, #d97706 100%)` : `rgba(255,255,255,0.14)`, color: (n?.account_type === `vip`) ? `#ffffff` : `#cbd5e1`, border: (n?.account_type === `vip`) ? `1px solid #fde68a` : `1px solid rgba(255,255,255,0.22)`, boxShadow: (n?.account_type === `vip`) ? `0 2px 10px rgba(245,158,11,0.4)` : `none` },
-                children: [(0, G.jsx)(`i`, { className: (n?.account_type === `vip`) ? `fas fa-crown` : `fas fa-user`, style: { fontSize: `9px` } }), (n?.account_type === `vip`) ? `VIP Account` : `Normal Account`]
               })]
-            }), (0, G.jsx)(`div`, {
-              onClick: () => {
-                u(n?.username || ``), c(!0)
-              },
-              className: `w-8 h-8 rounded-full bg-white flex items-center justify-center text-blue-600 shadow-md cursor-pointer active:scale-95 transition-all border border-slate-100`,
-              children: (0, G.jsx)(`i`, {
-                className: `fas fa-pen text-xs`
-              })
+            }), (0, G.jsxs)(`div`, {
+              style: { display: `flex`, flexDirection: `column`, alignItems: `flex-end`, gap: `4px`, flexShrink: 0 },
+              children: [
+                (0, G.jsx)(`span`, { style: { fontSize: `8.5px`, fontWeight: 700, color: `rgba(203,213,225,0.8)`, letterSpacing: `0.08em`, textTransform: `uppercase` }, children: `Account Type` }),
+                (0, G.jsxs)(`div`, {
+                  style: { display: `inline-flex`, alignItems: `center`, gap: `5px`, padding: `4px 11px`, borderRadius: `999px`, fontSize: `10.5px`, fontWeight: 800, letterSpacing: `0.02em`, background: (n?.account_type === `vip`) ? `linear-gradient(135deg, #f59e0b 0%, #d97706 100%)` : `linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)`, color: `#ffffff`, border: (n?.account_type === `vip`) ? `1px solid #fde68a` : `1px solid rgba(147,197,253,0.55)`, boxShadow: (n?.account_type === `vip`) ? `0 3px 12px rgba(245,158,11,0.45)` : `0 3px 12px rgba(37,99,235,0.38)` },
+                  children: [(0, G.jsx)(`i`, { className: (n?.account_type === `vip`) ? `fas fa-crown` : `fas fa-shield-alt`, style: { fontSize: `9.5px` } }), (n?.account_type === `vip`) ? `VIP` : `Normal`]
+                })
+              ]
             })]
           })
         }), (0, G.jsx)(`div`, {
