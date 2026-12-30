@@ -876,9 +876,8 @@ exports.createWatchPayDeposit = async (req, res) => {
     const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
     const merchantOrderId = `DEP_${Date.now()}_${randHex}`;
 
-    const origin = req.headers.origin || (req.headers.host ? `${req.protocol}://${req.headers.host}` : '');
-    const publicBaseUrl = process.env.PUBLIC_URL || (origin && !origin.includes('localhost') ? origin : (process.env.APP_URL || 'https://skywork.us.cc'));
-    const notifyUrl = `${publicBaseUrl.replace(/\/+$/, '')}/api/webhooks/watchpay/deposit`;
+    const publicBaseUrl = process.env.PUBLIC_URL || process.env.APP_URL || 'https://skywork.us.cc';
+    const notifyUrl = process.env.WATCHPAY_NOTIFY_URL || `${publicBaseUrl.replace(/\/+$/, '')}/api/webhooks/watchpay/deposit`;
     const redirectUrl = `${publicBaseUrl.replace(/\/+$/, '')}/deposit/return?order=${merchantOrderId}`;
 
     let wpRes;
@@ -1177,10 +1176,26 @@ exports.completeWatchPayDeposit = async (order, data = {}) => {
     dbOrder.platform_order_id = data.platform_order_id || data.order_id || dbOrder.platform_order_id || '';
     dbOrder.raw_callback = data;
     dbOrder.completed_at = data.completed_at || new Date().toISOString();
-    if (data.utr) dbOrder.utr = String(data.utr).trim();
+    const finalUtr = String(data.utr || data.platform_order_id || dbOrder.utr || 'WATCHPAY').trim();
+    if (data.utr) dbOrder.utr = finalUtr;
     saveDb();
 
-    await executeOrderApproval(dbOrder, data.utr || data.platform_order_id || dbOrder.utr || 'WATCHPAY');
+    await executeOrderApproval(dbOrder, finalUtr);
+
+    // Ensure MySQL row directly reflects Completed + real UTR + gateway metadata
+    try {
+      const { isMysqlConnected, getPool } = require('../mysql');
+      if (isMysqlConnected() && getPool()) {
+        await getPool().query(
+          "UPDATE `orders` SET status = 'Completed', utr = ?, extra_json = JSON_SET(COALESCE(extra_json, JSON_OBJECT()), '$.platform_order_id', ?, '$.actual_amount', ?, '$.completed_at', ?, '$.gateway', 'watchpay') WHERE order_id = ?",
+          [finalUtr, dbOrder.platform_order_id, actualAmt, dbOrder.completed_at, dbOrder.order_id]
+        );
+      }
+    } catch (sqlErr) {
+      console.warn('[WatchPay Settlement] Direct MySQL update warning:', sqlErr.message);
+    }
+
+    console.log(`[WatchPay Auto-Settle] Completed order ${dbOrder.order_id} (${dbOrder.platform_order_id}) amount=₹${actualAmt} utr=${finalUtr}`);
     return true;
   } finally {
     processingOrders.delete(key);
@@ -1202,6 +1217,20 @@ exports.failWatchPayDeposit = async (order, data = {}) => {
     dbOrder.raw_callback = data;
     dbOrder.completed_at = data.completed_at || new Date().toISOString();
     saveDb();
+
+    try {
+      const { isMysqlConnected, getPool } = require('../mysql');
+      if (isMysqlConnected() && getPool()) {
+        await getPool().query(
+          "UPDATE `orders` SET status = 'FAILED', extra_json = JSON_SET(COALESCE(extra_json, JSON_OBJECT()), '$.completed_at', ?, '$.gateway', 'watchpay') WHERE order_id = ?",
+          [dbOrder.completed_at, dbOrder.order_id]
+        );
+      }
+    } catch (sqlErr) {
+      console.warn('[WatchPay Fail] Direct MySQL update warning:', sqlErr.message);
+    }
+
+    console.log(`[WatchPay Auto-Settle] Marked FAILED order ${dbOrder.order_id}`);
     return true;
   } finally {
     processingOrders.delete(key);

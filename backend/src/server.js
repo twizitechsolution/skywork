@@ -1497,10 +1497,31 @@ app.post('/api/webhooks/watchpay/deposit', async (req, res) => {
     }
 
     const merchantOrderId = data.merchant_order_id || data.ext;
-    loadDb();
-    const order = (dbData.orders || []).find(
-      o => o.merchant_order_id === merchantOrderId || o.order_id === merchantOrderId || (data.platform_order_id && o.platform_order_id === data.platform_order_id)
-    );
+    let order = null;
+    const { isMysqlConnected, getPool } = require('./mysql');
+    if (isMysqlConnected() && getPool()) {
+      try {
+        const [rows] = await getPool().query(
+          "SELECT * FROM `orders` WHERE order_id = ? LIMIT 1",
+          [merchantOrderId]
+        );
+        if (rows && rows[0]) {
+          let extra = {};
+          if (rows[0].extra_json) {
+            try { extra = typeof rows[0].extra_json === 'string' ? JSON.parse(rows[0].extra_json) : rows[0].extra_json; } catch {}
+          }
+          order = { ...extra, ...rows[0] };
+        }
+      } catch (e) {
+        console.warn('[WatchPay Webhook] MySQL lookup fallback:', e.message);
+      }
+    }
+    if (!order) {
+      loadDb();
+      order = (dbData.orders || []).find(
+        o => o.merchant_order_id === merchantOrderId || o.order_id === merchantOrderId || (data.platform_order_id && o.platform_order_id === data.platform_order_id)
+      );
+    }
 
     if (!order) {
       console.warn(`[WatchPay Deposit Webhook] Order not found: ${merchantOrderId}`);
@@ -1520,6 +1541,81 @@ app.post('/api/webhooks/watchpay/deposit', async (req, res) => {
     return res.status(500).type('text/plain').send('error');
   }
 });
+
+// ─── AUTOMATIC WATCHPAY RECONCILIATION POLLER (EVERY 30s) ───────────────────
+// Automatically verifies & settles every PENDING WatchPay order even if a
+// webhook was missed, delayed, or blocked — zero manual admin intervention.
+if (!process.env.VERCEL) {
+  let isSyncingWatchPay = false;
+  const runWatchPayAutoSync = async () => {
+    if (isSyncingWatchPay) return;
+    isSyncingWatchPay = true;
+    try {
+      const cfg = await watchpayService.getWatchPayConfig();
+      if (!cfg.enabled || !cfg.apiKey || !cfg.apiSecret) return;
+
+      const { isMysqlConnected, getPool } = require('./mysql');
+      let candidates = [];
+      if (isMysqlConnected() && getPool()) {
+        const [rows] = await getPool().query(`
+          SELECT * FROM \`orders\`
+          WHERE LOWER(status) IN ('pending', 'confirming', 'processing', 'admin review')
+          ORDER BY id DESC
+          LIMIT 50
+        `);
+        candidates = rows.map(r => {
+          let extra = {};
+          if (r.extra_json) {
+            try { extra = typeof r.extra_json === 'string' ? JSON.parse(r.extra_json) : r.extra_json; } catch {}
+          }
+          return { ...extra, ...r };
+        });
+      } else {
+        loadDb();
+        candidates = (dbData.orders || []).filter(o =>
+          ['pending', 'confirming', 'processing', 'admin review'].includes(String(o.status || '').toLowerCase())
+        );
+      }
+
+      const wpPending = candidates.filter(o => {
+        const isGw = String(o.gateway || '').toLowerCase() === 'watchpay' ||
+          (o.platform_order_id && String(o.platform_order_id).startsWith('ORD_'));
+        if (!isGw) return false;
+        const createdMs = o.created_at ? new Date(o.created_at).getTime() : Date.now();
+        // Check pending WatchPay orders up to 24 hours old
+        return (Date.now() - createdMs) <= 24 * 60 * 60 * 1000;
+      });
+
+      for (const order of wpPending) {
+        const mId = order.merchant_order_id || order.order_id;
+        if (!mId) continue;
+        try {
+          const qRes = await watchpayService.queryDeposit(mId, 5000);
+          const st = String(qRes && qRes.status || '').toUpperCase();
+          if (st === 'SUCCESS' || st === 'PARTIAL') {
+            await orderController.completeWatchPayDeposit(order, qRes);
+            console.log(`[WatchPay Auto-Sync] Auto-approved ${mId} (₹${order.amount})`);
+          } else if (st === 'FAILED') {
+            await orderController.failWatchPayDeposit(order, qRes);
+            console.log(`[WatchPay Auto-Sync] Auto-rejected FAILED ${mId}`);
+          }
+        } catch (qErr) {
+          // Silently retry on next 30s tick
+        }
+      }
+    } catch (err) {
+      console.warn('[WatchPay Auto-Sync] Loop warning:', err.message);
+    } finally {
+      isSyncingWatchPay = false;
+    }
+  };
+
+  // Run once shortly after boot (5s), then every 30s automatically
+  const bootTimer = setTimeout(runWatchPayAutoSync, 5000);
+  bootTimer.unref?.();
+  const wpCron = setInterval(runWatchPayAutoSync, 30000);
+  wpCron.unref?.();
+}
 
 // ─── AUTO PLAN GENERATOR ────────────────────────────────────────────────────
 // Config (admin can toggle via API)
