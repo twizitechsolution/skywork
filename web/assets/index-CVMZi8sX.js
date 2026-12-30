@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798572000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798660000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798572000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798660000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,7 +14562,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798572000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798660000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `sw1`,
@@ -17256,6 +17256,9 @@ var Lo = _o(`LocalNotifications`, {
               }), (0, G.jsxs)(`div`, {
                 className: `text-xs text-gray-400 mt-0.5`,
                 children: [`UID: `, n?.uid || `M118248`]
+              }), (0, G.jsxs)(`div`, {
+                style: { marginTop: `5px`, display: `inline-flex`, alignItems: `center`, gap: `5px`, padding: `2px 10px`, borderRadius: `999px`, fontSize: `10px`, fontWeight: 800, letterSpacing: `0.03em`, background: (n?.account_type === `vip`) ? `linear-gradient(135deg, #f59e0b 0%, #d97706 100%)` : `rgba(255,255,255,0.14)`, color: (n?.account_type === `vip`) ? `#ffffff` : `#cbd5e1`, border: (n?.account_type === `vip`) ? `1px solid #fde68a` : `1px solid rgba(255,255,255,0.22)`, boxShadow: (n?.account_type === `vip`) ? `0 2px 10px rgba(245,158,11,0.4)` : `none` },
+                children: [(0, G.jsx)(`i`, { className: (n?.account_type === `vip`) ? `fas fa-crown` : `fas fa-user`, style: { fontSize: `9px` } }), (n?.account_type === `vip`) ? `VIP Account` : `Normal Account`]
               })]
             }), (0, G.jsx)(`div`, {
               onClick: () => {

@@ -300,6 +300,7 @@ exports.getUsersList = async (req, res) => {
         today_profit: Number(u.today_profit || 0),
         is_blocked: Boolean(u.is_blocked),
         is_red_flagged: Boolean(u.is_red_flagged),
+        account_type: String(u.account_type || 'normal').toLowerCase() === 'vip' ? 'vip' : 'normal',
         created_at: u.created_at,
         total_withdrawals: Number((withdrawalMap.get(uid) || 0).toFixed(2)),
         bank_details: bankMap.get(uid) || null
@@ -406,6 +407,63 @@ exports.toggleUserRedFlag = async (req, res) => {
   } catch (error) {
     console.error('Error toggling user red flag status:', error);
     return res.status(500).json({ error: 'Internal server error while updating Red Flag status.' });
+  }
+};
+
+exports.toggleUserAccountType = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { loadDb, dbData, saveDb } = require('../db');
+    loadDb();
+    const user = dbData.users.find(u => u.id == id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    let currentType = String(user.account_type || 'normal').toLowerCase();
+    if (isMysqlConnected() && getPool()) {
+      const [[row]] = await getPool().query('SELECT extra_json FROM `users` WHERE id = ?', [id]);
+      if (row && row.extra_json) {
+        try {
+          const ex = typeof row.extra_json === 'string' ? JSON.parse(row.extra_json) : row.extra_json;
+          if (ex && ex.account_type) currentType = String(ex.account_type).toLowerCase();
+        } catch {}
+      }
+    }
+
+    const nextType = (req.body && req.body.account_type)
+      ? (String(req.body.account_type).toLowerCase() === 'vip' ? 'vip' : 'normal')
+      : (currentType === 'vip' ? 'normal' : 'vip');
+
+    user.account_type = nextType;
+    saveDb();
+
+    if (isMysqlConnected() && getPool()) {
+      const pool = getPool();
+      try {
+        await pool.query(
+          "UPDATE `users` SET extra_json = JSON_SET(COALESCE(extra_json, JSON_OBJECT()), '$.account_type', ?) WHERE id = ?",
+          [nextType, id]
+        );
+      } catch (e) {
+        const [[eRow]] = await pool.query('SELECT extra_json FROM `users` WHERE id = ?', [id]);
+        let extra = {};
+        if (eRow && eRow.extra_json) {
+          extra = typeof eRow.extra_json === 'string' ? JSON.parse(eRow.extra_json) : eRow.extra_json;
+        }
+        extra.account_type = nextType;
+        await pool.query('UPDATE `users` SET extra_json = ? WHERE id = ?', [JSON.stringify(extra), id]);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      account_type: nextType,
+      message: `Account type updated to ${nextType === 'vip' ? 'VIP' : 'Normal'} for UID ${user.uid}.`
+    });
+  } catch (error) {
+    console.error('Error toggling account type:', error);
+    return res.status(500).json({ error: 'Internal server error while updating account type.' });
   }
 };
 

@@ -378,6 +378,246 @@ app.get('/api/admin/reports', adminAuth, adminController.getReportsData);
 app.get('/api/admin/users', adminAuth, adminController.getUsersList);
 app.post('/api/admin/users/:id/toggle-block', adminAuth, adminController.toggleUserBlock);
 app.post('/api/admin/users/:id/toggle-red-flag', adminAuth, adminController.toggleUserRedFlag);
+app.post('/api/admin/users/:id/toggle-account-type', adminAuth, adminController.toggleUserAccountType);
+
+// ─── ADMIN WITHDRAW ORDERS (Manual Withdrawal Creation & History) ─────────────
+app.get('/api/admin/withdraw-orders/lookup', adminAuth, async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (!q) return res.status(400).json({ error: 'Enter mobile number or User ID (UID).' });
+
+    const digits = q.replace(/\D/g, '');
+    const mobile10 = digits.length >= 10 ? digits.slice(-10) : q;
+    const { isMysqlConnected, getPool } = require('./mysql');
+
+    let user = null;
+    let bank = null;
+    if (isMysqlConnected() && getPool()) {
+      const pool = getPool();
+      const [uRows] = await pool.query(
+        'SELECT * FROM `users` WHERE UPPER(uid) = UPPER(?) OR mobile = ? OR mobile = ? LIMIT 1',
+        [q, q, mobile10]
+      );
+      if (uRows && uRows[0]) {
+        let ex = {};
+        try { ex = uRows[0].extra_json ? (typeof uRows[0].extra_json === 'string' ? JSON.parse(uRows[0].extra_json) : uRows[0].extra_json) : {}; } catch {}
+        user = { ...ex, ...uRows[0] };
+        const [bRows] = await pool.query('SELECT * FROM `bank_accounts` WHERE user_id = ? ORDER BY id DESC LIMIT 1', [user.id]);
+        if (bRows && bRows[0]) {
+          let be = {};
+          try { be = bRows[0].extra_json ? (typeof bRows[0].extra_json === 'string' ? JSON.parse(bRows[0].extra_json) : bRows[0].extra_json) : {}; } catch {}
+          bank = { ...be, ...bRows[0] };
+        }
+      }
+    } else {
+      const { loadDb, dbData } = require('./db');
+      loadDb();
+      user = (dbData.users || []).find(u =>
+        String(u.uid || '').toUpperCase() === q.toUpperCase() ||
+        String(u.mobile || '') === q ||
+        String(u.mobile || '') === mobile10
+      ) || null;
+      if (user) {
+        bank = (dbData.bank_accounts || []).find(b => b.user_id == user.id) || null;
+      }
+    }
+
+    if (!user) return res.status(404).json({ error: 'No user found with that Mobile Number or UID.' });
+    return res.json({
+      success: true,
+      user: {
+        id: user.id,
+        uid: user.uid,
+        username: user.username || 'User',
+        mobile: user.mobile,
+        bcoin_balance: Number(user.bcoin_balance || 0),
+        inr_balance: Number(user.inr_balance || 0),
+        account_type: String(user.account_type || 'normal').toLowerCase() === 'vip' ? 'vip' : 'normal',
+        bank_details: bank ? {
+          bank_name: bank.bank_name || 'N/A',
+          account_holder: bank.account_holder || 'N/A',
+          account_number: bank.account_number || 'N/A',
+          ifsc_code: bank.ifsc_code || 'N/A',
+          upi_id: bank.upi_id || 'N/A'
+        } : null
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/admin/withdraw-orders', adminAuth, async (req, res) => {
+  try {
+    const { isMysqlConnected, getPool } = require('./mysql');
+    let rows = [];
+    if (isMysqlConnected() && getPool()) {
+      const [resRows] = await getPool().query(`
+        SELECT t.*, u.uid as user_uid, u.mobile as user_mobile, u.username as user_name
+        FROM \`transactions\` t
+        LEFT JOIN \`users\` u ON t.user_id = u.id
+        WHERE LOWER(t.type) = 'withdraw' AND t.amount < 0
+        ORDER BY t.id DESC
+        LIMIT 300
+      `);
+      rows = resRows.map(r => {
+        let ex = {};
+        try { ex = r.extra_json ? (typeof r.extra_json === 'string' ? JSON.parse(r.extra_json) : r.extra_json) : {}; } catch {}
+        return {
+          id: r.id,
+          order_id: ex.order_id || ('WD_' + r.id),
+          user_id: r.user_id,
+          user_uid: r.user_uid || 'N/A',
+          user_mobile: r.user_mobile || 'N/A',
+          user_name: r.user_name || 'User',
+          amount: Math.abs(Number(r.amount) || 0),
+          balance_after: Number(r.balance_after || 0),
+          description: r.description || 'Withdraw Processed',
+          channel: ex.channel || (String(r.description || '').toLowerCase().includes('admin') ? 'ADMIN_MANUAL' : 'P2P_SALE'),
+          note: ex.note || '',
+          screenshot_path: ex.screenshot_path || '',
+          created_at: r.created_at
+        };
+      });
+    } else {
+      const { loadDb, dbData } = require('./db');
+      loadDb();
+      rows = (dbData.transactions || [])
+        .filter(t => String(t.type || '').toLowerCase() === 'withdraw' && Number(t.amount) < 0)
+        .sort((a, b) => (b.id || 0) - (a.id || 0))
+        .slice(0, 300)
+        .map(t => {
+          const u = (dbData.users || []).find(x => x.id == t.user_id) || {};
+          return {
+            id: t.id,
+            order_id: t.order_id || ('WD_' + t.id),
+            user_id: t.user_id,
+            user_uid: u.uid || 'N/A',
+            user_mobile: u.mobile || 'N/A',
+            user_name: u.username || 'User',
+            amount: Math.abs(Number(t.amount) || 0),
+            balance_after: Number(t.balance_after || 0),
+            description: t.description || 'Withdraw Processed',
+            channel: t.channel || 'ADMIN_MANUAL',
+            note: t.note || '',
+            screenshot_path: t.screenshot_path || '',
+            created_at: t.created_at
+          };
+        });
+    }
+    return res.json({ success: true, withdrawals: rows });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/withdraw-orders/create', adminAuth, async (req, res) => {
+  try {
+    const { user_id, amount, screenshot, note } = req.body || {};
+    const amtNum = Number(amount);
+    if (!user_id) return res.status(400).json({ error: 'Please fetch and select a valid user first.' });
+    if (!amtNum || isNaN(amtNum) || amtNum <= 0) return res.status(400).json({ error: 'Enter a valid withdrawal amount greater than 0.' });
+    if (!screenshot) return res.status(400).json({ error: 'Payment proof screenshot is required.' });
+
+    const { isMysqlConnected, getPool } = require('./mysql');
+    const { loadDb, dbData, saveDb } = require('./db');
+    loadDb();
+
+    let currentBal = 0;
+    let userRow = null;
+    if (isMysqlConnected() && getPool()) {
+      const [[u]] = await getPool().query('SELECT * FROM `users` WHERE id = ? LIMIT 1', [user_id]);
+      if (!u) return res.status(404).json({ error: 'User not found.' });
+      userRow = u;
+      currentBal = Number(u.bcoin_balance || 0);
+    } else {
+      userRow = (dbData.users || []).find(u => u.id == user_id);
+      if (!userRow) return res.status(404).json({ error: 'User not found.' });
+      currentBal = Number(userRow.bcoin_balance || 0);
+    }
+
+    if (currentBal < amtNum) {
+      return res.status(400).json({ error: `Insufficient balance. User has ₹${currentBal.toFixed(2)} available.` });
+    }
+
+    const screenshotPath = saveBase64File(screenshot, 'withdraw_proof');
+    if (!screenshotPath) {
+      return res.status(400).json({ error: 'Invalid payment proof screenshot.' });
+    }
+
+    const orderId = 'WD_' + Date.now() + '_' + Math.floor(100 + Math.random() * 900);
+    const newBal = Number((currentBal - amtNum).toFixed(2));
+    const cleanNote = String(note || '').trim();
+    const desc = cleanNote
+      ? `Manual Withdraw by Admin (${cleanNote}) | Order: ${orderId}`
+      : `Manual Withdraw by Admin | Order: ${orderId}`;
+    const createdAt = new Date().toISOString();
+
+    if (isMysqlConnected() && getPool()) {
+      const pool = getPool();
+      const [[maxRow]] = await pool.query('SELECT COALESCE(MAX(id), 0) AS maxId FROM `transactions`');
+      const nextId = Number(maxRow.maxId || 0) + 1;
+      const extraJson = JSON.stringify({
+        order_id: orderId,
+        channel: 'ADMIN_MANUAL',
+        note: cleanNote,
+        screenshot_path: screenshotPath,
+        processed_by: 'admin'
+      });
+
+      await pool.query('UPDATE `users` SET bcoin_balance = ? WHERE id = ?', [newBal, user_id]);
+      await pool.query(
+        'INSERT INTO `transactions` (id, user_id, type, amount, balance_after, description, created_at, extra_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [nextId, user_id, 'Withdraw', -amtNum, newBal, desc, createdAt, extraJson]
+      );
+    } else {
+      await query.run('UPDATE users SET bcoin_balance = ? WHERE id = ?', [newBal, user_id]);
+      await query.run(
+        'INSERT INTO transactions (user_id, type, amount, balance_after, description) VALUES (?, ?, ?, ?, ?)',
+        [user_id, 'Withdraw', -amtNum, newBal, desc]
+      );
+    }
+
+    // Keep in-memory dbData in sync for Sell History & stats
+    const memUser = (dbData.users || []).find(u => u.id == user_id);
+    if (memUser) memUser.bcoin_balance = newBal;
+    dbData.transactions = dbData.transactions || [];
+    dbData.transactions.push({
+      id: (dbData.transactions.reduce((m, t) => Math.max(m, t.id || 0), 0)) + 1,
+      order_id: orderId,
+      user_id: Number(user_id),
+      type: 'Withdraw',
+      amount: -amtNum,
+      balance_after: newBal,
+      description: desc,
+      channel: 'ADMIN_MANUAL',
+      note: cleanNote,
+      screenshot_path: screenshotPath,
+      created_at: createdAt
+    });
+    saveDb();
+
+    return res.status(201).json({
+      success: true,
+      message: `Withdrawal of ₹${amtNum.toFixed(2)} processed for UID ${userRow.uid}.`,
+      new_balance: newBal,
+      withdrawal: {
+        order_id: orderId,
+        user_id: Number(user_id),
+        user_uid: userRow.uid,
+        user_mobile: userRow.mobile,
+        amount: amtNum,
+        balance_after: newBal,
+        screenshot_path: screenshotPath,
+        note: cleanNote,
+        created_at: createdAt
+      }
+    });
+  } catch (err) {
+    console.error('[WithdrawOrders Create] Error:', err);
+    return res.status(500).json({ error: err.message || 'Failed to process withdrawal.' });
+  }
+});
 app.get('/api/admin/orders', adminAuth, async (req, res) => {
   try {
     const { isMysqlConnected, getPool } = require('./mysql');

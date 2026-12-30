@@ -21,6 +21,25 @@ exports.getProfile = async (req, res) => {
     );
     user.inr_balance = depositSum ? (Number(depositSum.total) || 0) : 0;
 
+    // Fetch live account_type (normal / vip) directly from MySQL extra_json when connected
+    let accountType = 'normal';
+    try {
+      const { isMysqlConnected, getPool } = require('../mysql');
+      if (isMysqlConnected() && getPool()) {
+        const [[row]] = await getPool().query('SELECT extra_json FROM `users` WHERE id = ? LIMIT 1', [userId]);
+        if (row && row.extra_json) {
+          const ex = typeof row.extra_json === 'string' ? JSON.parse(row.extra_json) : row.extra_json;
+          if (ex && ex.account_type) accountType = String(ex.account_type).toLowerCase();
+        }
+      } else {
+        const { loadDb, dbData } = require('../db');
+        loadDb();
+        const u = (dbData.users || []).find(x => x.id == userId);
+        if (u && u.account_type) accountType = String(u.account_type).toLowerCase();
+      }
+    } catch {}
+    user.account_type = accountType === 'vip' ? 'vip' : 'normal';
+
     // Get tasks status
     const tasks = await query.all('SELECT task_key, completed, claimed FROM user_tasks WHERE user_id = ?', [userId]);
 
