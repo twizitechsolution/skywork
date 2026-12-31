@@ -75,8 +75,8 @@ exports.getPaymentQuote = async (req, res) => {
     let tempOrderId = '';
 
     if (assetType === 'INR') {
-      expectedIncome = (amtNum * 0.10) + 8.0;
-      quota = amtNum + expectedIncome;
+      expectedIncome = amtNum > 7000 ? Number((amtNum * 0.15).toFixed(2)) : (amtNum * 0.10) + 8.0;
+      quota = Number((amtNum + expectedIncome).toFixed(2));
       tempOrderId = generateOrderId('gn');
     } else if (assetType === 'USDT') {
       const inrValue = amtNum * 100.0;
@@ -328,8 +328,8 @@ exports.createOrder = async (req, res) => {
     let orderId = req.params && req.params.orderId && req.params.orderId.length > 5 ? req.params.orderId : '';
 
     if (assetType === 'INR') {
-      expectedIncome = (amtNum * 0.10) + 8.0;
-      quota = amtNum + expectedIncome;
+      expectedIncome = amtNum > 7000 ? Number((amtNum * 0.15).toFixed(2)) : (amtNum * 0.10) + 8.0;
+      quota = Number((amtNum + expectedIncome).toFixed(2));
       if (!orderId) orderId = generateOrderId('gn');
     } else if (assetType === 'USDT') {
       const inrValue = amtNum * 100.0;
@@ -802,8 +802,8 @@ exports.createWatchPayDeposit = async (req, res) => {
       });
     }
 
-    const expectedIncome = (amtNum * 0.10) + 8.0;
-    const quota = amtNum + expectedIncome;
+    const expectedIncome = amtNum > 7000 ? Number((amtNum * 0.15).toFixed(2)) : (amtNum * 0.10) + 8.0;
+    const quota = Number((amtNum + expectedIncome).toFixed(2));
     const timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
     // Helper 1: Strictly return a P2P Seller or Admin Fallback UPI order inside the unified modal

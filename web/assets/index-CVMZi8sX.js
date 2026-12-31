@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798700000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798701000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798700000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798701000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,7 +14562,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798700000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798701000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `sw1`,
@@ -15653,10 +15653,10 @@ var Lo = _o(`LocalNotifications`, {
                         className: `flex items-center gap-1.5 mt-1`,
                         children: [(0, G.jsxs)(`span`, {
                           className: `text-sm font-black text-blue-600`,
-                          children: [`₹`, e.income]
+                          children: [`₹`, Number(e.amount) > 7000 ? Number((Number(e.amount) * 0.15).toFixed(2)) : e.income]
                         }), (0, G.jsx)(`span`, {
                           className: `bg-blue-50 text-blue-600 font-bold text-[9px] px-1.5 py-0.5 rounded border border-blue-100`,
-                          children: e.percent || `10%+8`
+                          style: Number(e.amount) > 7000 ? { background: `#fef3c7`, color: `#b45309`, borderColor: `#fcd34d` } : undefined, children: Number(e.amount) > 7000 ? `15%` : (e.percent || `10%+8`)
                         })]
                       })]
                     }), (0, G.jsxs)(`div`, {
@@ -15666,7 +15666,7 @@ var Lo = _o(`LocalNotifications`, {
                         children: `Quota`
                       }), (0, G.jsxs)(`div`, {
                         className: `text-sm font-black text-slate-800 mt-1 select-all`,
-                        children: [`+`, e.quota]
+                        children: [`+`, Number(e.amount) > 7000 ? Number((Number(e.amount) * 1.15).toFixed(2)) : e.quota]
                       })]
                     })]
                   })]

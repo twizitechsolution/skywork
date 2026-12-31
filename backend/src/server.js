@@ -241,7 +241,7 @@ app.get('/api/products', async (req, res) => {
       if (seller.bcoin_balance < 200 || seller.bcoin_balance < w.amount_pending) return;
 
       const amount = Math.min(w.amount_pending, 200000);
-      const income = Number((amount * 0.10 + 8).toFixed(2));
+      const income = amount > 7000 ? Number((amount * 0.15).toFixed(2)) : Number((amount * 0.10 + 8).toFixed(2));
       const quota = Number((amount + income).toFixed(2));
       
       productsList.push({
@@ -289,7 +289,7 @@ app.get('/api/products', async (req, res) => {
       const rawAmount = Math.min(seller.bcoin_balance, 200000); // Cap at ₹2 Lakhs
       if (rawAmount >= 200) {
         const amount = Math.floor(rawAmount);
-        const income = Number((amount * 0.10 + 8).toFixed(2));
+        const income = amount > 7000 ? Number((amount * 0.15).toFixed(2)) : Number((amount * 0.10 + 8).toFixed(2));
         const quota = Number((amount + income).toFixed(2));
         productsList.push({
           id: `p2p_seller_${seller.id}`,
@@ -314,7 +314,7 @@ app.get('/api/products', async (req, res) => {
 
     randomAmounts.forEach((randAmt, idx) => {
       const amount = Math.min(Math.max(randAmt, 200), 200000);
-      const income = Number((amount * 0.10 + 8).toFixed(2));
+      const income = amount > 7000 ? Number((amount * 0.15).toFixed(2)) : Number((amount * 0.10 + 8).toFixed(2));
       const quota = Number((amount + income).toFixed(2));
       productsList.push({
         id: `auto_order_random_${idx + 1}`,
@@ -1900,8 +1900,8 @@ async function runPlanRotation() {
     for (let i = 0; i < createCount; i++) {
       const bucket = PLAN_BUCKETS[randBetween(0, PLAN_BUCKETS.length - 1)];
       const amount = randBetween(bucket.min, bucket.max);
-      const income = Math.round((amount * bucket.rate + bucket.base) * 10) / 10;
-      const quota  = amount + income;
+      const income = amount > 7000 ? Number((amount * 0.15).toFixed(2)) : Math.round((amount * bucket.rate + bucket.base) * 10) / 10;
+      const quota  = Number((amount + income).toFixed(2));
       const name   = `Auto-${amount}`;
       await query.run(
         'INSERT INTO products (name, amount, income, quota, color, type, percent) VALUES (?, ?, ?, ?, ?, ?, ?)',
