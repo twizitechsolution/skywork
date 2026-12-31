@@ -756,80 +756,71 @@ exports.createWatchPayDeposit = async (req, res) => {
 
   try {
     const cfg = await watchpayService.getWatchPayConfig();
+    const { isMysqlConnected, getPool } = require('../mysql');
     loadDb();
-    const settings = dbData.settings || {};
+
+    const parseExtra = (row) => {
+      if (!row || !row.extra_json) return row;
+      try {
+        const ex = typeof row.extra_json === 'string' ? JSON.parse(row.extra_json) : row.extra_json;
+        return (ex && typeof ex === 'object') ? { ...ex, ...row } : row;
+      } catch {
+        return row;
+      }
+    };
+
+    // Read LIVE settings, users, bank_accounts, orders directly from MySQL when connected
+    let settings = dbData.settings || {};
+    let liveUsers = dbData.users || [];
+    let liveBanks = dbData.bank_accounts || [];
+    let liveOrders = dbData.orders || [];
+
+    if (isMysqlConnected() && getPool()) {
+      const pool = getPool();
+      const [sRes, uRes, bRes, oRes] = await Promise.all([
+        pool.query('SELECT * FROM `settings` LIMIT 1'),
+        pool.query('SELECT * FROM `users`'),
+        pool.query('SELECT * FROM `bank_accounts`'),
+        pool.query("SELECT id, order_id, receiver_id, status FROM `orders` WHERE LOWER(status) IN ('pending','confirming','admin review','disputed')")
+      ]);
+      if (sRes[0] && sRes[0][0]) settings = { ...settings, ...parseExtra(sRes[0][0]) };
+      if (uRes[0]) liveUsers = uRes[0].map(parseExtra);
+      if (bRes[0]) liveBanks = bRes[0].map(parseExtra);
+      if (oRes[0]) liveOrders = oRes[0];
+    }
+
     const gatewayMinAmount = Number(settings.gateway_min_amount !== undefined && settings.gateway_min_amount !== '' ? settings.gateway_min_amount : 2000);
     const adminUpiList = String(settings.upi_ids || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
     const fallbackAdminUpi = adminUpiList.length > 0 ? adminUpiList[Math.floor(Math.random() * adminUpiList.length)] : '';
-    const user = (dbData.users || []).find(u => u.id == userId);
+    const user = liveUsers.find(u => u.id == userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     const expectedIncome = (amtNum * 0.10) + 8.0;
     const quota = amtNum + expectedIncome;
     const timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
-    // Helper: return P2P Seller or Admin Fallback UPI using the unified WatchPay-style checkout modal
-    const buildManualOrP2pOrder = async (reasonLabel) => {
-      const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
-      const orderId = `DEP_${Date.now()}_${randHex}`;
-
-      // Try P2P seller match (strictly active user with wallet/bcoin balance >= amtNum & active UPI)
-      const nowMs = Date.now();
-      const eligibleUsers = (dbData.users || []).filter(u => {
-        if (u.id == userId || u.id == 1 || u.is_blocked || u.is_red_flagged) return false;
-        const bal = Number(u.bcoin_balance || 0);
-        if (bal < amtNum || bal < 200) return false;
-        const hasUpi = (dbData.bank_accounts || []).some(b => b.user_id == u.id && b.status === 'Active' && b.upi_id && b.upi_id !== 'N/A');
-        if (!hasUpi) return false;
-        const hasActiveOrder = (dbData.orders || []).some(o =>
-          o.receiver_id == u.id && ['Pending', 'Confirming', 'Admin Review', 'Disputed'].includes(o.status)
-        );
-        return !hasActiveOrder;
-      });
-
-      let chosenUpi = '';
-      let chosenReceiverId = 1;
-      let chosenName = 'SkyWork Merchant';
-      let mode = 'manual';
-
-      if (eligibleUsers.length > 0) {
-        const seller = eligibleUsers[Math.floor(Math.random() * eligibleUsers.length)];
-        const sellerBanks = (dbData.bank_accounts || []).filter(b => b.user_id == seller.id && b.status === 'Active' && b.upi_id && b.upi_id !== 'N/A');
-        const bank = sellerBanks[Math.floor(Math.random() * sellerBanks.length)];
-        if (bank && bank.upi_id) {
-          chosenUpi = String(bank.upi_id).trim();
-          chosenReceiverId = seller.id;
-          chosenName = bank.account_holder || seller.username || 'Verified Member';
-          mode = 'p2p';
-        }
-      }
-
-      if (!chosenUpi) {
-        chosenUpi = fallbackAdminUpi;
-        chosenReceiverId = 1;
-        chosenName = 'SkyWork Merchant';
-        mode = 'manual';
-      }
-
-      if (!chosenUpi) {
+    // Helper 1: Strictly return a P2P Seller or Admin Fallback UPI order inside the unified modal
+    const buildManualResponse = ({ upiId, receiverId, receiverName, mode, reasonLabel = '' }) => {
+      if (!upiId) {
         return res.status(503).json({
-          error: reasonLabel || 'Payment channel is temporarily busy and no fallback UPI is configured in Admin Settings.'
+          error: reasonLabel || 'Payment channel is temporarily busy and no Admin fallback UPI is configured.'
         });
       }
+      const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
+      const orderId = `DEP_${Date.now()}_${randHex}`;
+      const upiIntent = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(receiverName)}&am=${amtNum.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderId)}`;
 
-      const upiIntent = `upi://pay?pa=${encodeURIComponent(chosenUpi)}&pn=${encodeURIComponent(chosenName)}&am=${amtNum.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderId)}`;
-      // Cache quote in activeQuotes so submitting UTR saves cleanly via /orders/:orderId/utr
       activeQuotes.set(orderId, {
         amount: amtNum,
         assetType: 'INR',
         expectedIncome,
         quota,
-        receiverId: chosenReceiverId,
+        receiverId,
         withdrawalId: null,
         timerExpiry,
         receiverDetails: {
-          receiver_name: chosenName,
-          upi_id: chosenUpi,
+          receiver_name: receiverName,
+          upi_id: upiId,
           upi_intent: upiIntent,
           bank_name: mode === 'p2p' ? 'P2P UPI Transfer' : 'Admin UPI Fallback',
           account_number: 'N/A',
@@ -846,57 +837,124 @@ exports.createWatchPayDeposit = async (req, res) => {
           gateway: 'watchpay',
           routing_mode: mode,
           is_manual_submit: true,
-          fallback_reason: reasonLabel || '',
+          fallback_reason: reasonLabel,
           amount: amtNum,
           expected_income: expectedIncome,
           quota,
           status: 'PENDING',
           pay_url: '',
-          upi_id: chosenUpi,
+          upi_id: upiId,
           upi_intent: upiIntent,
           remark: orderId,
           qr_code: '',
           timer_expiry: timerExpiry,
-          receiver_id: chosenReceiverId,
+          receiver_id: receiverId,
           receiver_details: {
-            receiver_name: chosenName,
-            upi_id: chosenUpi,
+            receiver_name: receiverName,
+            upi_id: upiId,
             upi_intent: upiIntent
           }
         }
       });
     };
 
-    // Smart Routing Rule:
-    // - If amount <= gateway_min_amount OR WatchPay is disabled -> P2P Seller first, then Admin Fallback UPI
-    if (amtNum <= gatewayMinAmount || !cfg.enabled || !cfg.apiKey || !cfg.apiSecret) {
-      return await buildManualOrP2pOrder('');
-    }
-
-    const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
-    const merchantOrderId = `DEP_${Date.now()}_${randHex}`;
-
-    const publicBaseUrl = process.env.PUBLIC_URL || process.env.APP_URL || 'https://skywork.us.cc';
-    const notifyUrl = process.env.WATCHPAY_NOTIFY_URL || `${publicBaseUrl.replace(/\/+$/, '')}/api/webhooks/watchpay/deposit`;
-    const redirectUrl = `${publicBaseUrl.replace(/\/+$/, '')}/deposit/return?order=${merchantOrderId}`;
-
-    let wpRes;
-    try {
-      wpRes = await watchpayService.createDeposit({
-        merchant_order_id: merchantOrderId,
-        amount: amtNum,
-        user_name: user.username || user.uid || `User_${userId}`,
-        notify_url: notifyUrl,
-        redirect_url: redirectUrl,
-        ext: String(userId)
+    // Helper 2: Find an eligible NON-red-flagged P2P seller with wallet balance >= amtNum
+    const findEligibleP2pSeller = () => {
+      const eligible = liveUsers.filter(u => {
+        if (u.id == userId || u.id == 1) return false;
+        if (Boolean(u.is_blocked) || Boolean(u.is_red_flagged)) return false;
+        const bal = Number(u.bcoin_balance || 0);
+        if (bal < amtNum || bal < 200) return false;
+        const hasUpi = liveBanks.some(b => b.user_id == u.id && b.status === 'Active' && b.upi_id && b.upi_id !== 'N/A');
+        if (!hasUpi) return false;
+        const hasActiveOrder = liveOrders.some(o =>
+          o.receiver_id == u.id && ['pending', 'confirming', 'admin review', 'disputed'].includes(String(o.status || '').toLowerCase())
+        );
+        return !hasActiveOrder;
       });
-    } catch (wpErr) {
-      console.warn('[SmartRouter] WatchPay createDeposit failed, using fallback UPI:', wpErr.message);
-      return await buildManualOrP2pOrder('');
+      if (eligible.length === 0) return null;
+      const seller = eligible[Math.floor(Math.random() * eligible.length)];
+      const sellerBanks = liveBanks.filter(b => b.user_id == seller.id && b.status === 'Active' && b.upi_id && b.upi_id !== 'N/A');
+      const bank = sellerBanks[Math.floor(Math.random() * sellerBanks.length)];
+      if (!bank || !bank.upi_id) return null;
+      return {
+        upiId: String(bank.upi_id).trim(),
+        receiverId: seller.id,
+        receiverName: bank.account_holder || seller.username || 'Verified Member',
+        mode: 'p2p'
+      };
+    };
+
+    // Helper 3: Attempt WatchPay automated gateway order; returns null on failure/busy/no UPI
+    const tryWatchPayOrder = async () => {
+      if (!cfg.enabled || !cfg.apiKey || !cfg.apiSecret) return null;
+      const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
+      const merchantOrderId = `DEP_${Date.now()}_${randHex}`;
+      const publicBaseUrl = process.env.PUBLIC_URL || process.env.APP_URL || 'https://skywork.us.cc';
+      const notifyUrl = process.env.WATCHPAY_NOTIFY_URL || `${publicBaseUrl.replace(/\/+$/, '')}/api/webhooks/watchpay/deposit`;
+      const redirectUrl = `${publicBaseUrl.replace(/\/+$/, '')}/deposit/return?order=${merchantOrderId}`;
+
+      try {
+        const wpRes = await watchpayService.createDeposit({
+          merchant_order_id: merchantOrderId,
+          amount: amtNum,
+          user_name: user.username || user.uid || `User_${userId}`,
+          notify_url: notifyUrl,
+          redirect_url: redirectUrl,
+          ext: String(userId)
+        });
+        const details = await watchpayService.extractWatchPayPaymentDetails(wpRes);
+        if (!details.upiId && !details.upiLink && !details.qrImage) {
+          console.warn('[SmartRouter] WatchPay returned no UPI/QR:', details.busyMessage || 'empty');
+          return null;
+        }
+        return { merchantOrderId, wpRes, details };
+      } catch (wpErr) {
+        console.warn('[SmartRouter] WatchPay createDeposit failed:', wpErr.message);
+        return null;
+      }
+    };
+
+    let wpOutcome = null;
+
+    if (amtNum > gatewayMinAmount) {
+      // RULE A: Strictly ABOVE threshold (e.g. > ₹2000) -> WatchPay MANDATORY!
+      // NEVER show a P2P user's bank/UPI details — fallback ONLY to Admin UPI if gateway fails.
+      console.log(`[SmartRouter] ₹${amtNum} > threshold ₹${gatewayMinAmount} -> WatchPay mandatory (fallback: Admin UPI only)`);
+      wpOutcome = await tryWatchPayOrder();
+      if (!wpOutcome) {
+        return buildManualResponse({
+          upiId: fallbackAdminUpi,
+          receiverId: 1,
+          receiverName: 'SkyWork Merchant',
+          mode: 'manual',
+          reasonLabel: 'Payment gateway temporarily unavailable; showing Admin fallback UPI.'
+        });
+      }
+    } else {
+      // RULE B: AT OR BELOW threshold (e.g. <= ₹2000) -> Eligible non-red-flagged P2P seller FIRST.
+      // If NO eligible seller (all Red Flagged or insufficient balance) -> WatchPay Gateway FIRST, then Admin UPI fallback.
+      const p2pSeller = findEligibleP2pSeller();
+      if (p2pSeller) {
+        console.log(`[SmartRouter] ₹${amtNum} <= threshold ₹${gatewayMinAmount} -> Matched P2P seller ID ${p2pSeller.receiverId}`);
+        return buildManualResponse(p2pSeller);
+      }
+
+      console.log(`[SmartRouter] ₹${amtNum} <= threshold ₹${gatewayMinAmount} -> No eligible P2P seller (Red Flag/Zero Balance) -> Trying WatchPay`);
+      wpOutcome = await tryWatchPayOrder();
+      if (!wpOutcome) {
+        return buildManualResponse({
+          upiId: fallbackAdminUpi,
+          receiverId: 1,
+          receiverName: 'SkyWork Merchant',
+          mode: 'manual',
+          reasonLabel: 'No P2P seller available and gateway busy; showing Admin fallback UPI.'
+        });
+      }
     }
 
+    const { merchantOrderId, wpRes, details } = wpOutcome;
     const platformOrderId = wpRes.order_id || '';
-    const details = await watchpayService.extractWatchPayPaymentDetails(wpRes);
     const payUrl = details.payUrl || wpRes.pay_url || '';
     const upiId = details.upiId || '';
     const upiIntent = details.upiLink || '';
@@ -910,15 +968,8 @@ exports.createWatchPayDeposit = async (req, res) => {
       hasUpiId: Boolean(upiId),
       hasUpiIntent: Boolean(upiIntent),
       hasRemark: Boolean(remark),
-      upstreamOrigin: details.upstreamOrigin,
-      busyMessage: details.busyMessage || ''
+      upstreamOrigin: details.upstreamOrigin
     });
-
-    // If WatchPay returned "Busy payments" or empty UPI, auto-fallback to Admin UPI seamlessly
-    if (!upiId && !upiIntent && !details.qrImage) {
-      console.warn('[SmartRouter] WatchPay returned no UPI/QR, falling back to Admin UPI');
-      return await buildManualOrP2pOrder('');
-    }
 
     const metaJson = JSON.stringify({
       upstream_origin: details.upstreamOrigin || '',
