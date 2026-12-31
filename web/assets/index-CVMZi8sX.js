@@ -14175,14 +14175,14 @@ var Ao = o((e => {
   },
   Po = () => (0, v.useContext)(jo),
   Fo = _o(`App`, {
-    web: () => C(() => import(`./web-BeifIGxI.js?v=1798661000`).then(e => new e.AppWeb), [])
+    web: () => C(() => import(`./web-BeifIGxI.js?v=1798700000`).then(e => new e.AppWeb), [])
   }),
   Io;
 (function(e) {
   e[e.Sunday = 1] = `Sunday`, e[e.Monday = 2] = `Monday`, e[e.Tuesday = 3] = `Tuesday`, e[e.Wednesday = 4] = `Wednesday`, e[e.Thursday = 5] = `Thursday`, e[e.Friday = 6] = `Friday`, e[e.Saturday = 7] = `Saturday`
 })(Io ||= {});
 var Lo = _o(`LocalNotifications`, {
-    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798661000`).then(e => new e.LocalNotificationsWeb), [])
+    web: () => C(() => import(`./web-CQsjcE3q.js?v=1798700000`).then(e => new e.LocalNotificationsWeb), [])
   }),
   Ro = _o(`PushNotifications`, {}),
   zo = () => {
@@ -14562,7 +14562,7 @@ var Lo = _o(`LocalNotifications`, {
     })
   },
   Ho = _o(`Share`, {
-    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798661000`).then(e => new e.ShareWeb), [])
+    web: () => C(() => import(`./web-DHk0P6gB.js?v=1798700000`).then(e => new e.ShareWeb), [])
   }),
   Uo = [{
     id: `sw1`,
@@ -15274,8 +15274,7 @@ var Lo = _o(`LocalNotifications`, {
     let e = pt(),
       t = F(),
       {
-        apiUrl: n,
-        showToast: r
+        apiUrl: n, showToast: r, user: curUser
       } = Po(),
       [i, a] = (0, v.useState)(`INR`);
     (0, v.useEffect)(() => {
@@ -15449,6 +15448,11 @@ var Lo = _o(`LocalNotifications`, {
         ae(e), l(e.id), we(1), Se(``), Oe(null);
         try {
           swpUtr(``); swpShot(``); swpShotName(``); swpFrame(!1);
+          if (i !== `USDT` && Number(e.amount) > 7000 && String(curUser?.account_type || `normal`).toLowerCase() !== `vip`) {
+            l(null);
+            r(`Your account is a Normal account. Only VIP users are eligible for orders above ₹7,000.`);
+            return;
+          }
           let isWp = (i !== `USDT`);
           let t = await W.post(isWp ? `${n}/orders/watchpay-create` : `${n}/orders`, {
             assetType: i === `USDT` ? `USDT` : `INR`,
@@ -15624,6 +15628,12 @@ var Lo = _o(`LocalNotifications`, {
                       }), (0, G.jsx)(`span`, {
                         className: `bg-blue-50 text-blue-600 font-bold text-[9px] px-1.5 py-0.5 rounded border border-blue-100`,
                         children: e.type
+                      }), Number(e.amount) > 7000 && (0, G.jsxs)(`span`, {
+                        style: { display: `inline-flex`, alignItems: `center`, gap: `4px`, background: `linear-gradient(135deg, #f59e0b 0%, #d97706 100%)`, color: `#ffffff`, fontSize: `9.5px`, fontWeight: 900, padding: `2px 8px 2px 4px`, borderRadius: `999px`, border: `1px solid #fde68a`, boxShadow: `0 2px 8px rgba(245,158,11,0.42)`, letterSpacing: `0.04em`, lineHeight: 1 },
+                        children: [
+                          (0, G.jsx)(`img`, { src: `/vip_crown.png?v=1798700000`, alt: `VIP`, style: { width: `13px`, height: `13px`, borderRadius: `999px`, objectFit: `contain`, background: `#fff` } }),
+                          `VIP`
+                        ]
                       })]
                     }), (0, G.jsx)(`button`, {
                       onClick: () => Ge(e),

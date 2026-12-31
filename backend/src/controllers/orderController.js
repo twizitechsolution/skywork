@@ -795,6 +795,13 @@ exports.createWatchPayDeposit = async (req, res) => {
     const user = liveUsers.find(u => u.id == userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
+    // VIP Order Enforcement: Orders strictly above ₹7,000 require a VIP account
+    if (amtNum > 7000 && String(user.account_type || 'normal').toLowerCase() !== 'vip') {
+      return res.status(403).json({
+        error: 'Your account is a Normal account. You are not eligible for VIP orders above ₹7,000.'
+      });
+    }
+
     const expectedIncome = (amtNum * 0.10) + 8.0;
     const quota = amtNum + expectedIncome;
     const timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
