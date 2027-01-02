@@ -789,9 +789,6 @@ exports.createWatchPayDeposit = async (req, res) => {
       if (oRes[0]) liveOrders = oRes[0];
     }
 
-    const gatewayMinAmount = Number(settings.gateway_min_amount !== undefined && settings.gateway_min_amount !== '' ? settings.gateway_min_amount : 2000);
-    const adminUpiList = String(settings.upi_ids || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-    const fallbackAdminUpi = adminUpiList.length > 0 ? adminUpiList[Math.floor(Math.random() * adminUpiList.length)] : '';
     const user = liveUsers.find(u => u.id == userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
@@ -806,13 +803,8 @@ exports.createWatchPayDeposit = async (req, res) => {
     const quota = Number((amtNum + expectedIncome).toFixed(2));
     const timerExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
-    // Helper 1: Strictly return a P2P Seller or Admin Fallback UPI order inside the unified modal
-    const buildManualResponse = ({ upiId, receiverId, receiverName, mode, reasonLabel = '' }) => {
-      if (!upiId) {
-        return res.status(503).json({
-          error: reasonLabel || 'Payment channel is temporarily busy and no Admin fallback UPI is configured.'
-        });
-      }
+    // Helper 1: Return a P2P Seller order inside the unified payment modal (NO Admin UPI fallback)
+    const buildP2pResponse = ({ upiId, receiverId, receiverName }) => {
       const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
       const orderId = `DEP_${Date.now()}_${randHex}`;
       const upiIntent = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(receiverName)}&am=${amtNum.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderId)}`;
@@ -829,7 +821,7 @@ exports.createWatchPayDeposit = async (req, res) => {
           receiver_name: receiverName,
           upi_id: upiId,
           upi_intent: upiIntent,
-          bank_name: mode === 'p2p' ? 'P2P UPI Transfer' : 'Admin UPI Fallback',
+          bank_name: 'P2P UPI Transfer',
           account_number: 'N/A',
           ifsc_code: 'N/A'
         }
@@ -842,9 +834,8 @@ exports.createWatchPayDeposit = async (req, res) => {
           merchant_order_id: orderId,
           platform_order_id: '',
           gateway: 'watchpay',
-          routing_mode: mode,
+          routing_mode: 'p2p',
           is_manual_submit: true,
-          fallback_reason: reasonLabel,
           amount: amtNum,
           expected_income: expectedIncome,
           quota,
@@ -887,12 +878,11 @@ exports.createWatchPayDeposit = async (req, res) => {
       return {
         upiId: String(bank.upi_id).trim(),
         receiverId: seller.id,
-        receiverName: bank.account_holder || seller.username || 'Verified Member',
-        mode: 'p2p'
+        receiverName: bank.account_holder || seller.username || 'Verified Member'
       };
     };
 
-    // Helper 3: Attempt WatchPay automated gateway order; returns null on failure/busy/no UPI
+    // Helper 3: Attempt WatchPay automated gateway order; returns null on any failure
     const tryWatchPayOrder = async () => {
       if (!cfg.enabled || !cfg.apiKey || !cfg.apiSecret) return null;
       const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -922,42 +912,22 @@ exports.createWatchPayDeposit = async (req, res) => {
       }
     };
 
-    let wpOutcome = null;
+    // NEW STRICT RULE (for ANY deposit amount — no Admin UPI fallback):
+    // 1. If any eligible non-red-flagged P2P user has wallet balance >= amount -> show that user's UPI.
+    // 2. Otherwise -> route directly to WatchPay Payment Gateway.
+    // 3. If WatchPay fails for any reason -> show ONLY "Please try again after some time."
+    const p2pSeller = findEligibleP2pSeller();
+    if (p2pSeller) {
+      console.log(`[SmartRouter] ₹${amtNum} -> Matched P2P seller ID ${p2pSeller.receiverId}`);
+      return buildP2pResponse(p2pSeller);
+    }
 
-    if (amtNum > gatewayMinAmount) {
-      // RULE A: Strictly ABOVE threshold (e.g. > ₹2000) -> WatchPay MANDATORY!
-      // NEVER show a P2P user's bank/UPI details — fallback ONLY to Admin UPI if gateway fails.
-      console.log(`[SmartRouter] ₹${amtNum} > threshold ₹${gatewayMinAmount} -> WatchPay mandatory (fallback: Admin UPI only)`);
-      wpOutcome = await tryWatchPayOrder();
-      if (!wpOutcome) {
-        return buildManualResponse({
-          upiId: fallbackAdminUpi,
-          receiverId: 1,
-          receiverName: 'SkyWork Merchant',
-          mode: 'manual',
-          reasonLabel: 'Payment gateway temporarily unavailable; showing Admin fallback UPI.'
-        });
-      }
-    } else {
-      // RULE B: AT OR BELOW threshold (e.g. <= ₹2000) -> Eligible non-red-flagged P2P seller FIRST.
-      // If NO eligible seller (all Red Flagged or insufficient balance) -> WatchPay Gateway FIRST, then Admin UPI fallback.
-      const p2pSeller = findEligibleP2pSeller();
-      if (p2pSeller) {
-        console.log(`[SmartRouter] ₹${amtNum} <= threshold ₹${gatewayMinAmount} -> Matched P2P seller ID ${p2pSeller.receiverId}`);
-        return buildManualResponse(p2pSeller);
-      }
-
-      console.log(`[SmartRouter] ₹${amtNum} <= threshold ₹${gatewayMinAmount} -> No eligible P2P seller (Red Flag/Zero Balance) -> Trying WatchPay`);
-      wpOutcome = await tryWatchPayOrder();
-      if (!wpOutcome) {
-        return buildManualResponse({
-          upiId: fallbackAdminUpi,
-          receiverId: 1,
-          receiverName: 'SkyWork Merchant',
-          mode: 'manual',
-          reasonLabel: 'No P2P seller available and gateway busy; showing Admin fallback UPI.'
-        });
-      }
+    console.log(`[SmartRouter] ₹${amtNum} -> No eligible P2P seller with sufficient balance -> Routing to WatchPay Gateway`);
+    const wpOutcome = await tryWatchPayOrder();
+    if (!wpOutcome) {
+      return res.status(503).json({
+        error: 'Please try again after some time.'
+      });
     }
 
     const { merchantOrderId, wpRes, details } = wpOutcome;
